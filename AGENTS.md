@@ -1,0 +1,78 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repository. Read this before changing code.
+
+## What this is
+
+PMS-2027 — a faculty performance management system for SMU / SMIMS running on a reusable dynamic form
+and workflow platform. Requirements are in `Docs/`; `Docs/specifications.md` is the consolidated view and
+`Docs/Dynamic_Form_Platform_Main_Working_Area_Daily_Tracking.md` holds the trackers and decision log.
+
+## Commands
+
+```bash
+dotnet build PMS.sln                 # must stay at 0 warnings, 0 errors
+dotnet test PMS.sln                  # unit + integration
+dotnet run --project src/PMS.Api     # http://localhost:5278
+
+cd web && npm run lint               # oxlint
+cd web && npm run build              # tsc -b && vite build
+cd web && npm run dev                # http://localhost:5173
+```
+
+Run `dotnet build` and `dotnet test` before claiming a change works. The build is a gate, not a
+formality: warnings are errors and analyzers run at `latest-recommended`.
+
+## Layout and dependency direction
+
+`Api → Infrastructure → Application → Domain`. `Domain` references no other project and no packages.
+Put a type in the lowest layer that can own it.
+
+| Project | Owns |
+|---|---|
+| `PMS.Domain` | Entities, enums, state machines, invariants. No I/O, no framework types. |
+| `PMS.Application` | Use cases, abstractions (`IClock`), DTOs, `AddApplication()`. |
+| `PMS.Infrastructure` | EF Core `PmsDbContext`, Redis, SendGrid, `AddInfrastructure(config)`. |
+| `PMS.Api` | Controllers, middleware, auth, health checks, OpenAPI/Scalar, `Program.cs`. |
+
+## Conventions
+
+- File-scoped namespaces; primary constructors; `sealed` unless inheritance is designed for.
+- `ArgumentNullException.ThrowIfNull` on public entry points.
+- Logging uses `[LoggerMessage]` source-generated delegates. `CA1848` is an error, so
+  `logger.LogError(...)` with a message template will not compile.
+- Server validation is authoritative. Client validation is usability only; never treat hidden or
+  read-only fields as security controls.
+- Errors use the problem-details contract with `code` and `traceId` extensions.
+- Test method names use underscores (`Draft_can_only_move_to_submitted`). `CA1707` is suppressed per
+  test project.
+
+## Package management
+
+Central package management is on. Add a `<PackageVersion>` to `Directory.Packages.props` and a
+version-less `<PackageReference>` to the `.csproj`. A `Version=` attribute on a `PackageReference`
+fails the build.
+
+`Microsoft.Bcl.Cryptography` is pinned to `10.0.16` in `Directory.Packages.props` because the version
+pulled in transitively by the JWT packages has a known high-severity advisory and `NU1903` is an error.
+
+## Gotchas
+
+- `dotnet new sln` produces `.slnx` on .NET 10. This repo uses the classic `PMS.sln` for tooling
+  compatibility — do not regenerate it as `.slnx`.
+- `Directory.Build.targets` conditions using `$([System.String]::Copy('$(MSBuildProjectName)').EndsWith('.Tests'))`
+  evaluate to `False` here even when the name matches. Set per-project properties in the `.csproj`
+  instead of relying on that condition.
+- `python` and `python3` are broken on this machine (`0x80070003`). To read a `.docx`, unzip it and
+  parse `word/document.xml` with Node.
+- The API registers JWT bearer auth unconditionally. With an empty `Jwt:SigningKey` every token is
+  rejected, which is the intended deny-by-default posture.
+- `/health/ready` includes a database check, so it fails without SQL Server. Use `/health/live` in
+  tests and smoke checks that must not depend on infrastructure.
+
+## Do not
+
+- Commit secrets, connection strings, API keys or tokens. `appsettings.json` keeps them empty.
+- Add a package without a central version entry.
+- Bypass server-side validation because the client already validates.
+- Mark a task `DONE` in `Docs/` without the acceptance criteria and tests passing.
