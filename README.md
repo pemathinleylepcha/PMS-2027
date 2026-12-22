@@ -44,6 +44,15 @@ dotnet run --project src/PMS.Api
 cd web && npm install && npm run dev
 ```
 
+### Scalar API reference
+
+Open <http://localhost:5278/scalar/v1> while the API runs in Development. Opening
+<http://localhost:5278/> redirects there, so there is no bare 404 to work around.
+
+Scalar is mapped only when `ASPNETCORE_ENVIRONMENT=Development`, together with the OpenAPI document at
+`/openapi/v1.json`. Both are absent in other environments by design — expose them deliberately if a
+non-development environment ever needs them.
+
 ## Build and test
 
 ```bash
@@ -65,6 +74,7 @@ build is a real gate rather than a formality.
 | `GET /api/system/info` | Build identity and server time |
 | `GET /api/system/appraisal-states` | The appraisal state machine, so the UI never duplicates it |
 | `GET /scalar/v1` | Interactive API docs (development only) |
+| `GET /` | Redirects to `/scalar/v1` in development only |
 
 Every response carries `X-Correlation-Id`; an inbound value is reused, otherwise one is generated.
 Errors use the problem-details contract with `code` and `traceId` extensions.

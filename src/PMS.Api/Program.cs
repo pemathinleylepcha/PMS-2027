@@ -1,7 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using PMS.Api.Errors;
@@ -40,12 +39,8 @@ builder.Services.AddOpenApi();
 // Errors — one problem-details contract for validation, auth and unhandled faults.
 // ---------------------------------------------------------------------------
 builder.Services.AddProblemDetails(options =>
-{
     options.CustomizeProblemDetails = context =>
-    {
-        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
-    };
-});
+        context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // ---------------------------------------------------------------------------
@@ -87,10 +82,8 @@ builder.Services
 // Forwarded headers — NGINX terminates TLS and proxies to this API.
 // ---------------------------------------------------------------------------
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
-{
     options.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
-        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
-});
+        | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto);
 
 var app = builder.Build();
 
@@ -108,6 +101,10 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+
+    // Landing page for local development: the API has no UI of its own, so send
+    // the browser straight to the Scalar reference instead of a bare 404.
+    app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
@@ -123,6 +120,3 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapControllers();
 
 await app.RunAsync().ConfigureAwait(false);
-
-/// <summary>Exposed so integration tests can reference the entry-point assembly.</summary>
-public partial class Program;

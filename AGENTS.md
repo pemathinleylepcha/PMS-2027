@@ -69,6 +69,10 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   rejected, which is the intended deny-by-default posture.
 - `/health/ready` includes a database check, so it fails without SQL Server. Use `/health/live` in
   tests and smoke checks that must not depend on infrastructure.
+- Scalar and the OpenAPI document are mapped only in Development. `GET /` redirects to `/scalar/v1`
+  there; in other environments `/` is a 404.
+- `dotnet run` leaves a child `PMS.Api.exe` behind when the task is stopped. If a rebuild fails with
+  `MSB3027` / file locked by `PMS.Api`, kill it: `taskkill /T /F /PID <pid>`.
 
 ## Do not
 
