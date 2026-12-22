@@ -1,14 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PMS.Application.Common.Abstractions;
+using PMS.Application.Identity.Abstractions;
+using PMS.Infrastructure.Authentication;
 using PMS.Infrastructure.Caching;
 using PMS.Infrastructure.Email;
+using PMS.Infrastructure.Identity;
 using PMS.Infrastructure.Persistence;
 
 namespace PMS.Infrastructure;
 
 /// <summary>
-/// Composition root for infrastructure concerns: persistence, caching and outbound email.
+/// Composition root for infrastructure concerns: persistence, caching, outbound email and identity.
 /// </summary>
 public static class DependencyInjection
 {
@@ -43,6 +47,23 @@ public static class DependencyInjection
             services.AddDistributedMemoryCache();
         }
 
+        AddIdentity(services, configuration);
+
         return services;
+    }
+
+    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName));
+
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddSingleton<IAccessTokenIssuer, JwtTokenService>();
+
+        // Placeholder stores. Swap these registrations for EF Core / Redis implementations without
+        // touching the application layer, which only depends on the abstractions.
+        services.AddSingleton<IUserStore, InMemoryUserStore>();
+        services.AddSingleton<ISessionStore, InMemorySessionStore>();
+        services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
     }
 }

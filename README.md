@@ -69,6 +69,12 @@ build is a real gate rather than a formality.
 
 | Route | Purpose |
 |---|---|
+| `POST /api/auth/login` | Email + password → bearer access token and refresh token |
+| `POST /api/auth/refresh` | Rotate a single-use refresh token into a new pair |
+| `POST /api/auth/logout` | Revoke the session that owns a refresh token (anonymous, idempotent) |
+| `POST /api/auth/logout-all` | Revoke every active session for the caller |
+| `GET /api/auth/me` | Caller identity and the session the token belongs to |
+| `GET /api/auth/sessions` | Caller's active sessions, current one flagged |
 | `GET /health/live` | Liveness — process is up, no dependencies touched |
 | `GET /health/ready` | Readiness — includes the database check |
 | `GET /api/system/info` | Build identity and server time |
@@ -77,6 +83,41 @@ build is a real gate rather than a formality.
 | `GET /` | Redirects to `/scalar/v1` in development only |
 
 Every response carries `X-Correlation-Id`; an inbound value is reused, otherwise one is generated.
+
+## Authentication
+
+Bearer JWT access tokens (HS256, 15 minutes) plus opaque refresh tokens (7 days) that are stored
+server-side as SHA-256 hashes and rotated on every use. Reusing a consumed refresh token is treated as
+a leak and revokes the whole session. Authorisation is deny-by-default: an endpoint must opt out with
+`[AllowAnonymous]` to be reachable, so an unmatched route returns 401 rather than 404.
+
+Identity stores are in-memory placeholders (`InMemoryUserStore`, `InMemorySessionStore`,
+`InMemoryRefreshTokenStore`) behind `IUserStore` / `ISessionStore` / `IRefreshTokenStore`. Replace the
+registrations in `PMS.Infrastructure/DependencyInjection.cs` with EF Core and Redis implementations
+without touching the application layer.
+
+### Development sign-in
+
+In Development the API seeds one account per role and mints an ephemeral signing key, so login works
+without any secret configuration. Tokens stop validating when the process restarts.
+
+| Email | Role |
+|---|---|
+| `faculty@pms.local` | Faculty |
+| `hod@pms.local` | Hod |
+| `dean@pms.local` | Dean |
+| `hr@pms.local` | Hr |
+| `vc@pms.local` | ViceChancellor |
+| `admin@pms.local` | Administrator |
+
+The fixture password is `Pms!Dev2027`, overridable with `Auth:SeedPassword`. It protects accounts that
+exist only in the in-memory store and is not a production credential.
+
+```bash
+curl -X POST http://localhost:5278/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"faculty@pms.local","password":"Pms!Dev2027"}'
+```
 Errors use the problem-details contract with `code` and `traceId` extensions.
 
 ## Configuration

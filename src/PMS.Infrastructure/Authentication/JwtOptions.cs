@@ -1,4 +1,4 @@
-namespace PMS.Api.Options;
+namespace PMS.Infrastructure.Authentication;
 
 /// <summary>
 /// JWT bearer settings. When <see cref="SigningKey"/> is absent the API still denies every token,

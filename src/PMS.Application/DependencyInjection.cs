@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PMS.Application.Common;
 using PMS.Application.Common.Abstractions;
+using PMS.Application.Identity;
 
 namespace PMS.Application;
 
@@ -9,11 +11,23 @@ namespace PMS.Application;
 /// </summary>
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
 
         services.AddSingleton<IClock, SystemClock>();
+
+        services.AddOptions<AuthOptions>()
+            .Bind(configuration.GetSection(AuthOptions.SectionName))
+            .Validate(
+                options => options.AccessTokenLifetime > TimeSpan.Zero
+                    && options.RefreshTokenLifetime > TimeSpan.Zero
+                    && options.SessionLifetime > TimeSpan.Zero,
+                "Auth token and session lifetimes must all be positive.")
+            .ValidateOnStart();
+
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

@@ -66,7 +66,17 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - `python` and `python3` are broken on this machine (`0x80070003`). To read a `.docx`, unzip it and
   parse `word/document.xml` with Node.
 - The API registers JWT bearer auth unconditionally. With an empty `Jwt:SigningKey` every token is
-  rejected, which is the intended deny-by-default posture.
+  rejected, which is the intended deny-by-default posture. In Development an ephemeral key is minted at
+  startup so login works without configuration; tokens stop validating on restart.
+- Authorisation uses a fallback policy requiring an authenticated user. Any new endpoint must add
+  `[AllowAnonymous]` to be reachable, and unmatched routes return 401 rather than 404.
+- Identity stores are in-memory singletons behind `IUserStore` / `ISessionStore` / `IRefreshTokenStore`.
+  They hold object references, so `UpdateAsync` is effectively a no-op; do not rely on them for
+  durability. Swap the registrations in `PMS.Infrastructure/DependencyInjection.cs` for EF Core and
+  Redis implementations.
+- MVC rejects `[property: Required]` on record positional parameters with
+  "validation metadata defined on property ... will be ignored". Put validation attributes directly on
+  the parameter (`[Required] string Email`) or the request returns 500.
 - `/health/ready` includes a database check, so it fails without SQL Server. Use `/health/live` in
   tests and smoke checks that must not depend on infrastructure.
 - Scalar and the OpenAPI document are mapped only in Development. `GET /` redirects to `/scalar/v1`

@@ -1,11 +1,8 @@
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
-using Microsoft.IdentityModel.Tokens;
+using PMS.Api.Authentication;
 using PMS.Api.Errors;
 using PMS.Api.Middleware;
-using PMS.Api.Options;
 using PMS.Application;
 using PMS.Infrastructure;
 using PMS.Infrastructure.Persistence;
@@ -25,7 +22,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 // ---------------------------------------------------------------------------
 // Layers
 // ---------------------------------------------------------------------------
-builder.Services.AddApplication();
+builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 
 // ---------------------------------------------------------------------------
@@ -44,31 +41,9 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // ---------------------------------------------------------------------------
-// Authentication / authorisation — deny by default until real credentials exist.
+// Authentication / authorisation — bearer JWT, deny by default.
 // ---------------------------------------------------------------------------
-var jwt = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-builder.Services.AddOptions<JwtOptions>().Bind(builder.Configuration.GetSection(JwtOptions.SectionName));
-
-builder.Services
-    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
-    {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = !string.IsNullOrWhiteSpace(jwt.Issuer),
-            ValidIssuer = jwt.Issuer,
-            ValidateAudience = !string.IsNullOrWhiteSpace(jwt.Audience),
-            ValidAudience = jwt.Audience,
-            ValidateLifetime = true,
-            ClockSkew = jwt.ClockSkew,
-            ValidateIssuerSigningKey = !string.IsNullOrWhiteSpace(jwt.SigningKey),
-            IssuerSigningKey = string.IsNullOrWhiteSpace(jwt.SigningKey)
-                ? null
-                : new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey))
-        };
-    });
-
-builder.Services.AddAuthorization();
+builder.Services.AddPmsJwtAuthentication(builder.Configuration, builder.Environment);
 
 // ---------------------------------------------------------------------------
 // Health checks — liveness never touches dependencies; readiness does.
@@ -99,23 +74,29 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 
     // Landing page for local development: the API has no UI of its own, so send
     // the browser straight to the Scalar reference instead of a bare 404.
-    app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
+    app.MapGet("/", () => Results.Redirect("/scalar/v1"))
+        .AllowAnonymous()
+        .ExcludeFromDescription();
+
+    await DevelopmentIdentitySeeder
+        .SeedAsync(app.Services, app.Configuration, app.Logger)
+        .ConfigureAwait(false);
 }
 
 app.MapHealthChecks("/health/live", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains("live")
-});
+}).AllowAnonymous();
 
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains("ready")
-});
+}).AllowAnonymous();
 
 app.MapControllers();
 
