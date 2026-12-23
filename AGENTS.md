@@ -89,6 +89,9 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.
+- `IConfiguration.GetConnectionString` returns `""` when the key exists but is empty, so a
+  `?? fallback` never fires and EF is handed an empty string — the symptom is
+  `Opening connection to database '' on server ''`. Always test with `string.IsNullOrWhiteSpace`.
 - `/health/ready` includes a database check, so it fails without SQL Server. Use `/health/live` in
   tests and smoke checks that must not depend on infrastructure.
 - Scalar and the OpenAPI document are mapped only in Development. `GET /` redirects to `/scalar/v1`

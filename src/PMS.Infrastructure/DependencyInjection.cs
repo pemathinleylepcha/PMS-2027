@@ -28,8 +28,12 @@ public static class DependencyInjection
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(environment);
 
-        var connectionString = configuration.GetConnectionString("Pms")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=Pms;Trusted_Connection=True;TrustServerCertificate=True";
+        // GetConnectionString returns "" when the key exists but is empty, so a null-coalescing
+        // fallback never fires and EF is handed an empty string ("database '' on server ''").
+        var configured = configuration.GetConnectionString("Pms");
+        var connectionString = string.IsNullOrWhiteSpace(configured)
+            ? "Server=(localdb)\\MSSQLLocalDB;Database=Pms;Trusted_Connection=True;TrustServerCertificate=True"
+            : configured;
 
         services.AddDbContext<PmsDbContext>(options =>
             options.UseSqlServer(connectionString, sql => sql.EnableRetryOnFailure()));
