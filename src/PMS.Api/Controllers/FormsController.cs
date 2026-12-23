@@ -17,6 +17,7 @@ namespace PMS.Api.Controllers;
 [ApiController]
 [Route("api/forms")]
 [Authorize]
+[Tags("Forms")]
 public sealed class FormsController(IFormService forms) : ControllerBase
 {
     /// <summary>The field types a template may use.</summary>

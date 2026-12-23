@@ -3,6 +3,11 @@
   <PropertyGroup>
     <RootNamespace>PMS.Api</RootNamespace>
     <UserSecretsId>pms-2027-api</UserSecretsId>
+
+    <!-- XML docs feed the OpenAPI summaries Scalar renders. CS1591 is suppressed because the
+         generated document only needs the members that are actually endpoints. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

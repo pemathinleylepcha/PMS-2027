@@ -125,6 +125,10 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   tests and smoke checks that must not depend on infrastructure.
 - Scalar and the OpenAPI document are mapped only in Development. `GET /` redirects to `/scalar/v1`
   there; in other environments `/` is a 404.
+- Operation summaries in the OpenAPI document come from XML doc comments, so `PMS.Api.csproj` sets
+  `GenerateDocumentationFile` and suppresses `CS1591`/`CS1573`. A new endpoint without a `///` summary
+  fails `OpenApiTests` rather than rendering an untitled entry in Scalar. Tag names come from `[Tags]`
+  on the controller and must match a description in `PmsDocumentTransformer`.
 - `dotnet run` leaves a child `PMS.Api.exe` behind when the task is stopped. If a rebuild fails with
   `MSB3027` / file locked by `PMS.Api`, kill it: `taskkill /T /F /PID <pid>`.
 

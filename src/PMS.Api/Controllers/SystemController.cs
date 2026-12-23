@@ -12,6 +12,7 @@ namespace PMS.Api.Controllers;
 [ApiController]
 [AllowAnonymous]
 [Route("api/system")]
+[Tags("System")]
 public sealed class SystemController(IClock clock) : ControllerBase
 {
     /// <summary>Identifies the running build.</summary>

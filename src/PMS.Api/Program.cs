@@ -3,6 +3,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PMS.Api.Authentication;
 using PMS.Api.Errors;
 using PMS.Api.Middleware;
+using PMS.Api.OpenApi;
 using PMS.Api.Seeding;
 using PMS.Application;
 using PMS.Infrastructure;
@@ -31,7 +32,11 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 // ---------------------------------------------------------------------------
 builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<PmsDocumentTransformer>();
+    options.AddOperationTransformer<PmsOperationTransformer>();
+});
 
 // ---------------------------------------------------------------------------
 // Errors — one problem-details contract for validation, auth and unhandled faults.
@@ -83,7 +88,9 @@ app.UseRateLimiter();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi().AllowAnonymous();
-    app.MapScalarApiReference().AllowAnonymous();
+    app.MapScalarApiReference(options => options
+        .WithTitle("PMS-2027 API")
+        .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient)).AllowAnonymous();
 
     // Landing page for local development: the API has no UI of its own, so send
     // the browser straight to the Scalar reference instead of a bare 404.

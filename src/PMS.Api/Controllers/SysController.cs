@@ -16,6 +16,7 @@ namespace PMS.Api.Controllers;
 [ApiController]
 [Route("api/sys")]
 [Authorize(Roles = PmsRoles.Administrator)]
+[Tags("Administration")]
 public sealed class SysController(
     IUserStore users,
     IDataSeeder seeder,

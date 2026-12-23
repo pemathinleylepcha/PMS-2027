@@ -53,6 +53,24 @@ Scalar is mapped only when `ASPNETCORE_ENVIRONMENT=Development`, together with t
 `/openapi/v1.json`. Both are absent in other environments by design — expose them deliberately if a
 non-development environment ever needs them.
 
+The document is enriched rather than generated bare, so the reference page explains itself:
+
+| Part | Where it comes from |
+|---|---|
+| Title, version, description, contact | `PmsDocumentTransformer` in `src/PMS.Api/OpenApi/` |
+| `Bearer` security scheme (http, bearer, JWT) | `PmsDocumentTransformer` |
+| Tag names and descriptions | `PmsDocumentTransformer`, matched to `[Tags]` on each controller |
+| Per-operation security requirement | `PmsOperationTransformer`: added when the endpoint has `[Authorize]` and no `[AllowAnonymous]` |
+| Operation summaries | XML doc comments, via `GenerateDocumentationFile` in `PMS.Api.csproj` |
+
+`OpenApiTests` pins that contract: every operation must have a tag and a summary, every declared tag a
+description, and the bearer requirement must appear on secured operations only. A new endpoint without
+a `///` summary fails the suite instead of quietly rendering an untitled entry.
+
+Because the summaries come from XML docs, `PMS.Api.csproj` sets `GenerateDocumentationFile` and
+suppresses `CS1591`/`CS1573`. Removing that suppression turns every undocumented public member into a
+build error under `TreatWarningsAsErrors`.
+
 ## Build and test
 
 ```bash

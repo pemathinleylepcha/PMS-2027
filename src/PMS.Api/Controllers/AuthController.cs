@@ -13,6 +13,7 @@ namespace PMS.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/auth")]
+[Tags("Auth")]
 public sealed class AuthController(IAuthService auth) : ControllerBase
 {
     /// <summary>
