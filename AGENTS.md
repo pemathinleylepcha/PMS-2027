@@ -95,6 +95,17 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   it free of data and let the API enforce access.
 - `IUserStore` gained `ListAsync` and `DeleteAsync` for the console. Any future SQL implementation must
   provide both, or `/api/sys/users` breaks.
+- Forms follow the same provider rule as seeding: `Forms:Provider` must match the store the API reads,
+  or a template created through one path is invisible to the other. `InMemory` is the default so a
+  local run needs no database; `Sql` uses `EfFormTemplateStore` / `EfFormSubmissionStore`.
+- `FormSchema.Parse` is the only way to obtain a `FormSchema`, and it rejects unknown field types,
+  duplicate field names, a select without options and malformed JSON. Publishing re-parses, so a
+  template cannot reach `Published` with a schema the server cannot validate against.
+- A published template is immutable and a submission copies `TemplateKey` + `TemplateVersion`. Do not
+  add an edit path for published templates without versioning them, or stored answers become
+  uninterpretable.
+- SQLite cannot translate `ORDER BY` on `DateTimeOffset`, so `EfFormSubmissionStore` orders newest
+  first in memory after materialising. Keep provider-specific ordering out of the query.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.

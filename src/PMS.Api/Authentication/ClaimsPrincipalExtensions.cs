@@ -23,5 +23,13 @@ public static class ClaimsPrincipalExtensions
         return ParseGuid(principal.FindFirstValue("sid"));
     }
 
+    /// <summary>The verified address carried by the token, or <see langword="null"/> when absent.</summary>
+    public static string? GetEmail(this ClaimsPrincipal principal)
+    {
+        ArgumentNullException.ThrowIfNull(principal);
+
+        return principal.FindFirstValue(JwtRegisteredClaimNames.Email);
+    }
+
     private static Guid? ParseGuid(string? value) => Guid.TryParse(value, out var id) ? id : null;
 }

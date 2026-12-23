@@ -3,11 +3,14 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PMS.Application.Common.Abstractions;
+using PMS.Application.Forms;
+using PMS.Application.Forms.Abstractions;
 using PMS.Application.Identity.Abstractions;
 using PMS.Application.Seeding;
 using PMS.Infrastructure.Authentication;
 using PMS.Infrastructure.Caching;
 using PMS.Infrastructure.Email;
+using PMS.Infrastructure.Forms;
 using PMS.Infrastructure.Identity;
 using PMS.Infrastructure.Persistence;
 using PMS.Infrastructure.Seeding;
@@ -60,8 +63,30 @@ public static class DependencyInjection
 
         AddIdentity(services, configuration, environment);
         AddSeeding(services, configuration);
+        AddForms(services, configuration);
 
         return services;
+    }
+
+    private static void AddForms(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<FormStoreOptions>()
+            .Bind(configuration.GetSection(FormStoreOptions.SectionName));
+
+        var provider = configuration.GetSection(FormStoreOptions.SectionName).Get<FormStoreOptions>()?.Provider
+            ?? FormStoreProviders.InMemory;
+
+        // Same rule as seeding: the store the API reads must be the one it is configured for.
+        if (FormStoreProviders.IsSql(provider))
+        {
+            services.AddScoped<IFormTemplateStore, EfFormTemplateStore>();
+            services.AddScoped<IFormSubmissionStore, EfFormSubmissionStore>();
+        }
+        else
+        {
+            services.AddSingleton<IFormTemplateStore, InMemoryFormTemplateStore>();
+            services.AddSingleton<IFormSubmissionStore, InMemoryFormSubmissionStore>();
+        }
     }
 
     private static void AddSeeding(IServiceCollection services, IConfiguration configuration)

@@ -138,10 +138,10 @@ flowchart TD
 
 | ID | Capability | Requirement | Status |
 |---|---|---|---|
-| FR-01 | Form templates | Create, read, update, publish, archive, version reusable templates | TODO |
-| FR-02 | Dynamic forms | Render from validated JSON: fields, sections, controls, layout, options, visibility, rules | TODO |
+| FR-01 | Form templates | Create, read, update, publish, archive, version reusable templates | PARTIAL |
+| FR-02 | Dynamic forms | Render from validated JSON: fields, sections, controls, layout, options, visibility, rules | PARTIAL |
 | FR-03 | User-specific configuration | Resolve allowed configuration and data from identity, role, context, server rules | TODO |
-| FR-04 | Form handling | Validate, process, persist, track submissions; return a clear result | TODO |
+| FR-04 | Form handling | Validate, process, persist, track submissions; return a clear result | PARTIAL |
 | FR-05 | Dashboards | Authorised summaries, records, statuses, operational metrics | TODO |
 | FR-06 | Origins CRUD | Create, read, update, delete/archive origins with metadata and audit | TODO |
 | FR-07 | Event/action triggers | Fire on submission, record change, status transition, bulk operation | TODO |
@@ -178,15 +178,15 @@ flowchart TD
 
 ### 5.2 Engine tasks
 
-- [ ] Define JSON schema and configuration version.
+- [x] Define JSON schema and configuration version.
 - [ ] Define supported field types and the component registry.
 - [ ] Define section, layout, grouping and conditional visibility rules.
-- [ ] Define validation metadata and server-side rule mapping.
-- [ ] Define read-only and server-sourced value behaviour.
-- [ ] Define template publication, versioning and compatibility policy.
-- [ ] Define error behaviour for malformed or unsupported configurations.
-- [ ] Ensure JSON cannot execute arbitrary scripts or untrusted expressions.
-- [ ] Preserve template version/reference with each submission.
+- [x] Define validation metadata and server-side rule mapping.
+- [x] Define read-only and server-sourced value behaviour.
+- [x] Define template publication, versioning and compatibility policy.
+- [x] Define error behaviour for malformed or unsupported configurations.
+- [x] Ensure JSON cannot execute arbitrary scripts or untrusted expressions.
+- [x] Preserve template version/reference with each submission.
 
 ---
 

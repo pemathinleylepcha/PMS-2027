@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PMS.Domain.Forms;
 using PMS.Domain.Identity;
 
 namespace PMS.Infrastructure.Persistence;
@@ -18,6 +19,10 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options) : DbCon
     public DbSet<LoginLinkToken> LoginLinkTokens => Set<LoginLinkToken>();
 
     public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+
+    public DbSet<FormTemplate> FormTemplates => Set<FormTemplate>();
+
+    public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

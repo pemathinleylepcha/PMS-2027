@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PMS.Application.Common;
 using PMS.Application.Common.Abstractions;
+using PMS.Application.Forms;
 using PMS.Application.Identity;
 
 namespace PMS.Application;
@@ -32,6 +33,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IFormService, FormService>();
 
         return services;
     }

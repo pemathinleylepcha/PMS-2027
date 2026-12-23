@@ -27,6 +27,9 @@ public sealed class PmsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:Provider", "InMemory");
         builder.UseSetting("Seed:EnsureSchema", "false");
 
+        // Forms default to the in-memory store too, so the API tests need no database.
+        builder.UseSetting("Forms:Provider", "InMemory");
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();

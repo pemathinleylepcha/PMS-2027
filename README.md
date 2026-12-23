@@ -81,6 +81,16 @@ build is a real gate rather than a formality.
 | `GET /health/ready` | Readiness — includes the database check |
 | `GET /api/system/info` | Build identity and server time |
 | `GET /api/system/appraisal-states` | The appraisal state machine, so the UI never duplicates it |
+| `GET /api/forms/field-types` | Field types a template may use |
+| `GET /api/forms/templates` | Published templates; drafts and archived versions for an Administrator |
+| `GET /api/forms/templates/{id}` | One template with its JSON schema |
+| `POST /api/forms/templates` | Create a draft template (Administrator) |
+| `PUT /api/forms/templates/{id}` | Replace a draft's content (Administrator) |
+| `POST /api/forms/templates/{id}/publish` | Publish a draft so it accepts submissions (Administrator) |
+| `POST /api/forms/templates/{id}/archive` | Archive a template (Administrator) |
+| `POST /api/forms/templates/{id}/submissions` | Submit answers to a published template |
+| `GET /api/forms/submissions` | Caller's submissions, or all of them for an Administrator |
+| `GET /api/forms/submissions/{id}` | One submission, for its owner or an Administrator |
 | `GET /scalar/v1` | Interactive API docs (development only) |
 | `GET /` | Redirects to `/scalar/v1` in development only |
 | `GET /sys` | System console — one browser page for seeding and user CRUD |
@@ -180,6 +190,51 @@ replaced by migrations before anything real depends on the schema.
 
 Seeded accounts: `faculty@`, `hod@`, `dean@`, `hr@`, `vc@`, `admin@` `pms.local`, one per role.
 
+## Forms
+
+The dynamic form engine starts with a versioned template and a submission. A template is a JSON
+schema; the server parses and validates it before storing, and validates every submitted answer
+against the published schema, so a hidden or read-only field is never trusted from the client.
+
+```json
+{
+  "sections": [
+    {
+      "id": "employee-information",
+      "title": "Employee Information",
+      "fields": [
+        { "name": "employeeName", "type": "text", "label": "Employee Name", "readOnly": true },
+        { "name": "performanceRating", "type": "select", "label": "Performance Rating", "required": true, "options": [1, 2, 3, 4, 5] },
+        { "name": "remarks", "type": "textarea", "label": "Remarks", "maxLength": 2000 }
+      ]
+    }
+  ]
+}
+```
+
+Supported types: `text`, `textarea`, `number`, `select`, `checkbox`, `date`, `email`
+(`GET /api/forms/field-types`). Unknown types, duplicate field names, a select without options and
+malformed JSON are rejected with `FORM_SCHEMA_INVALID` and per-node errors.
+
+Lifecycle: `Draft` → `Published` → `Archived`. Only a draft can be edited; publishing freezes the
+schema so a submission always refers to a configuration that cannot change underneath it. A
+submission copies the template key and version, so a later template change cannot reinterpret it.
+
+`Forms:Provider` selects the store:
+
+| Provider | Store | Use when |
+|---|---|---|
+| `InMemory` (default) | `InMemoryFormTemplateStore`, `InMemoryFormSubmissionStore` | Local run with no database |
+| `Sql` | `EfFormTemplateStore`, `EfFormSubmissionStore` on `PmsDbContext` | SQL Server |
+
+```bash
+dotnet run --project src/PMS.Api --Forms:Provider=Sql --Seed:Provider=Sql --Seed:EnsureSchema=true
+```
+
+`EnsureSchema` creates the form tables along with the identity tables. The EF mapping and the unique
+index on `(Key, Version)` are covered by tests against SQLite; SQL Server itself is not verified on
+this machine.
+
 ## System console
 
 Open <http://localhost:5278/sys> for a single browser page that drives seeding and user CRUD — no
@@ -206,6 +261,7 @@ environment variables, `dotnet user-secrets`, or the deployment secret store —
 | `Redis:ConnectionString` | Empty disables Redis and uses an in-process cache |
 | `SendGrid:ApiKey`, `SendGrid:FromEmail` | Outbound email; empty means email is not configured |
 | `Jwt:Issuer`, `Jwt:Audience`, `Jwt:SigningKey` | Token validation; empty `SigningKey` denies every token |
+| `Forms:Provider` | `InMemory` (default) or `Sql`; must match the store the API reads |
 
 ## Conventions
 
