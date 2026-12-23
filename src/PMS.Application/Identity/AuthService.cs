@@ -202,7 +202,7 @@ public sealed class AuthService(
 
         var session = await sessions.FindAsync(token.SessionId, cancellationToken).ConfigureAwait(false);
 
-        if (session is null)
+        if (session is null || session.UserId != token.UserId)
         {
             return AuthResult.Fail(AuthFailureReason.InvalidToken, "The refresh token is not recognised.");
         }
@@ -277,7 +277,7 @@ public sealed class AuthService(
 
         var session = await sessions.FindAsync(token.SessionId, cancellationToken).ConfigureAwait(false);
 
-        if (session is null)
+        if (session is null || session.UserId != token.UserId)
         {
             return;
         }
@@ -311,7 +311,9 @@ public sealed class AuthService(
 
         var session = await sessions.FindAsync(sessionId, cancellationToken).ConfigureAwait(false);
 
-        if (session is null || !session.IsActive(clock.UtcNow))
+        // The session must belong to the user the token names. Without this check a token carrying one
+        // user's subject and another user's session id would be accepted.
+        if (session is null || session.UserId != userId || !session.IsActive(clock.UtcNow))
         {
             return null;
         }

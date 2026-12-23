@@ -76,6 +76,9 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   `PMS.Infrastructure/DependencyInjection.cs` for EF Core and Redis implementations.
 - Authentication is passwordless. There is no password hash, no `IPasswordHasher`, and no password
   column — do not reintroduce one. Sign-in is an emailed single-use link or an external OIDC provider.
+- A session is bound to the user it was created for. `GetUserAsync`, `RefreshAsync` and `LogoutAsync`
+  all assert `session.UserId == token.UserId`; dropping that check lets a token carrying one user's
+  `sub` and another user's `sid` authenticate as the first user.
 - `IEmailSender` is `DevelopmentEmailSender` in Development (logs the message, so the sign-in link is in
   the console) and `UnconfiguredEmailSender` elsewhere (throws). Wire SendGrid before relying on emailed
   links outside Development.

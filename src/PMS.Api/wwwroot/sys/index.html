@@ -186,18 +186,31 @@
 (() => {
   "use strict";
 
-  const KEY = "pms.sys.session";
+  const KEY_PREFIX = "pms.sys.session.";
+  const ACTIVE_KEY = "pms.sys.active";
   const $ = (id) => document.getElementById(id);
 
   let session = load();
 
+  // Sessions are stored per user, so signing in as someone else does not destroy the previous
+  // session and each token stays bound to the account it was issued for.
   function load() {
-    try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
+    try {
+      const email = sessionStorage.getItem(ACTIVE_KEY);
+      if (!email) return null;
+      return JSON.parse(sessionStorage.getItem(KEY_PREFIX + email) || "null");
+    } catch { return null; }
   }
   function save(s) {
     session = s;
-    if (s) sessionStorage.setItem(KEY, JSON.stringify(s));
-    else sessionStorage.removeItem(KEY);
+    if (s) {
+      sessionStorage.setItem(KEY_PREFIX + s.email, JSON.stringify(s));
+      sessionStorage.setItem(ACTIVE_KEY, s.email);
+    } else {
+      const email = sessionStorage.getItem(ACTIVE_KEY);
+      if (email) sessionStorage.removeItem(KEY_PREFIX + email);
+      sessionStorage.removeItem(ACTIVE_KEY);
+    }
   }
 
   function msg(el, text, kind) {

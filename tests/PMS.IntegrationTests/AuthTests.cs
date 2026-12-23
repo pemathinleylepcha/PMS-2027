@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using PMS.Application.Common.Abstractions;
+using PMS.Application.Identity.Abstractions;
 
 namespace PMS.IntegrationTests;
 
@@ -212,6 +215,45 @@ public sealed class AuthTests(PmsApiFactory factory)
     /// Requests a link and reads the token back from the development email sender, which is the only
     /// place the plaintext token exists. This mirrors what a user does by clicking the link.
     /// </summary>
+    [Fact]
+    public async Task Token_naming_one_user_with_another_users_session_is_rejected()
+    {
+        using var client = factory.CreateClient();
+        var facultyLogin = await LoginAsync(client, "faculty@pms.local");
+        var hod = await LoginAsync(client, "hod@pms.local");
+        var facultySessionId = facultyLogin.Tokens.SessionId;
+
+        // Mint a token whose subject is faculty but whose session id belongs to hod. Without a
+        // session-ownership check this would be accepted and /me would answer as faculty.
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<IUserStore>();
+        var issuer = scope.ServiceProvider.GetRequiredService<IAccessTokenIssuer>();
+
+        var faculty = await users.FindByNormalizedEmailAsync("FACULTY@PMS.LOCAL", CancellationToken.None);
+
+        Assert.NotNull(faculty);
+
+        // Positive control: the same issuer and the same user, but with its own session, must be
+        // accepted. That proves the 401 below comes from the mismatch, not a malformed token.
+        var valid = issuer.Issue(faculty, facultySessionId);
+
+        using var validRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        validRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", valid.Value);
+
+        using var validResponse = await client.SendAsync(validRequest);
+
+        Assert.Equal(HttpStatusCode.OK, validResponse.StatusCode);
+
+        var forged = issuer.Issue(faculty, hod.Tokens.SessionId);
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", forged.Value);
+
+        using var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
     private async Task<string> RequestLinkAsync(HttpClient client, string email)
     {
         using var response = await StartAsync(client, email);
