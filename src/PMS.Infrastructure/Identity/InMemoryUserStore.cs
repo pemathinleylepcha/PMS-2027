@@ -23,6 +23,15 @@ public sealed class InMemoryUserStore : IUserStore
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(_users.GetValueOrDefault(userId));
 
+    public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<User> all = _users.Values
+            .OrderBy(user => user.Email, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        return Task.FromResult(all);
+    }
+
     public Task AddAsync(User user, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -40,4 +49,7 @@ public sealed class InMemoryUserStore : IUserStore
 
         return Task.CompletedTask;
     }
+
+    public Task<bool> DeleteAsync(Guid userId, CancellationToken cancellationToken) =>
+        Task.FromResult(_users.TryRemove(userId, out _));
 }

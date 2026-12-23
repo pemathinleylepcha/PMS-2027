@@ -66,6 +66,11 @@ var app = builder.Build();
 
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
+
+// Static assets are served before routing and authorisation, so the console page itself is public
+// HTML. Every call it makes goes to /api/sys, which requires the Administrator role.
+app.UseStaticFiles();
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -100,6 +105,11 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {
     Predicate = registration => registration.Tags.Contains("ready")
 }).AllowAnonymous();
+
+// Single browser entry point for the system console.
+app.MapGet("/sys", () => Results.Redirect("/sys/index.html"))
+    .AllowAnonymous()
+    .ExcludeFromDescription();
 
 app.MapControllers();
 

@@ -83,6 +83,10 @@ build is a real gate rather than a formality.
 | `GET /api/system/appraisal-states` | The appraisal state machine, so the UI never duplicates it |
 | `GET /scalar/v1` | Interactive API docs (development only) |
 | `GET /` | Redirects to `/scalar/v1` in development only |
+| `GET /sys` | System console — one browser page for seeding and user CRUD |
+| `GET /api/sys/status` | Environment, seeder, identity store and user count (Administrator) |
+| `POST /api/sys/seed` | Run the configured seeder (Administrator) |
+| `GET/POST/PUT/DELETE /api/sys/users` | User CRUD (Administrator) |
 
 Every response carries `X-Correlation-Id`; an inbound value is reused, otherwise one is generated.
 
@@ -175,6 +179,20 @@ dotnet run --project src/PMS.Api --Seed:Provider=Sql --Seed:EnsureSchema=true
 replaced by migrations before anything real depends on the schema.
 
 Seeded accounts: `faculty@`, `hod@`, `dean@`, `hr@`, `vc@`, `admin@` `pms.local`, one per role.
+
+## System console
+
+Open <http://localhost:5278/sys> for a single browser page that drives seeding and user CRUD — no
+Swagger round-trips and no editing `.cs` files to change fixture data.
+
+The page is plain HTML served from `src/PMS.Api/wwwroot/sys/index.html`. It signs in with the same
+passwordless flow (request a link, paste the token from the API console), keeps the access token in
+`sessionStorage`, and calls `/api/sys/*` with a bearer token.
+
+Every `/api/sys` action requires the **Administrator** role, so sign in as `admin@pms.local`. Seeding is
+additionally refused outside Development unless `Seed:Enabled` is set. The status panel warns when
+`Seed:Provider` disagrees with the store the API actually reads from, because that combination seeds
+rows nothing will read.
 Errors use the problem-details contract with `code` and `traceId` extensions.
 
 ## Configuration

@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PMS · System Console</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --line: #2a2f3a;
+    --text: #e6e9ef;
+    --muted: #8b93a3;
+    --accent: #4f8cff;
+    --ok: #35c07f;
+    --warn: #e0a33e;
+    --err: #e2564d;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  header .who { margin-left: auto; color: var(--muted); font-size: 13px; }
+  main { max-width: 1080px; margin: 0 auto; padding: 22px; display: grid; gap: 18px; }
+  section {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 18px;
+  }
+  section h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: .8px;
+    color: var(--muted); margin: 0 0 14px; font-weight: 600;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    font: inherit;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button {
+    padding: 9px 15px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { color: var(--err); border-color: #4a2b2b; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > * { flex: 1 1 180px; }
+  .row > .shrink { flex: 0 0 auto; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 11px 13px; }
+  .stat .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  .stat .v { font-size: 15px; margin-top: 3px; word-break: break-word; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  tbody tr:hover { background: var(--panel-2); }
+  .pill {
+    display: inline-block; padding: 2px 8px; border-radius: 999px;
+    font-size: 11px; border: 1px solid var(--line); background: var(--panel-2); margin: 1px 3px 1px 0;
+  }
+  .pill.on { color: var(--ok); border-color: #24503a; }
+  .pill.off { color: var(--muted); }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; display: none; }
+  .msg.show { display: block; }
+  .msg.ok { background: #12301f; border: 1px solid #24503a; color: #b7f0d0; }
+  .msg.err { background: #331a19; border: 1px solid #4a2b2b; color: #f3c0bc; }
+  .msg.warn { background: #33290f; border: 1px solid #5a4a1e; color: #f0dcae; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  code { background: var(--panel-2); padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+  .hidden { display: none !important; }
+  .actions { display: flex; gap: 6px; }
+  .actions button { padding: 5px 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PMS · System Console</h1>
+  <span class="who" id="whoami">not signed in</span>
+  <button id="signout" class="hidden">Sign out</button>
+</header>
+
+<main>
+
+  <!-- Sign in -->
+  <section id="loginPanel">
+    <h2>Sign in</h2>
+    <p class="hint">
+      Passwordless. Request a link, then paste the token from the emailed link
+      (in Development the link is printed in the API console).
+    </p>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="email">Email</label>
+        <input id="email" type="email" value="admin@pms.local" autocomplete="username" />
+      </div>
+      <div class="shrink">
+        <button id="sendLink" class="primary">Send link</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div>
+        <label for="token">Token from the link</label>
+        <input id="token" type="text" placeholder="paste the token= value" autocomplete="off" />
+      </div>
+      <div class="shrink">
+        <button id="verify" class="primary">Sign in</button>
+      </div>
+    </div>
+    <div class="msg" id="loginMsg"></div>
+  </section>
+
+  <!-- Status -->
+  <section id="statusPanel" class="hidden">
+    <h2>Status</h2>
+    <div class="grid2" id="stats"></div>
+    <div class="msg" id="statusMsg"></div>
+  </section>
+
+  <!-- Seeding -->
+  <section id="seedPanel" class="hidden">
+    <h2>Seeding</h2>
+    <div class="row">
+      <div class="shrink">
+        <button id="runSeed" class="primary">Run seeder</button>
+      </div>
+      <div class="shrink">
+        <button id="refresh">Refresh</button>
+      </div>
+    </div>
+    <p class="hint">Idempotent: existing accounts are skipped, so pressing it twice creates nothing new.</p>
+    <div class="msg" id="seedMsg"></div>
+  </section>
+
+  <!-- Users -->
+  <section id="usersPanel" class="hidden">
+    <h2>Users</h2>
+
+    <div class="row">
+      <div>
+        <label for="newEmail">Email</label>
+        <input id="newEmail" type="email" placeholder="name@pms.local" />
+      </div>
+      <div>
+        <label for="newName">Display name</label>
+        <input id="newName" type="text" placeholder="Full name" />
+      </div>
+      <div>
+        <label for="newRoles">Roles</label>
+        <select id="newRoles" multiple size="1" style="height:38px"></select>
+      </div>
+      <div class="shrink">
+        <button id="createUser" class="primary">Create</button>
+      </div>
+    </div>
+    <p class="hint">Ctrl/Cmd-click to select several roles.</p>
+
+    <div class="msg" id="userMsg"></div>
+
+    <table style="margin-top:14px">
+      <thead>
+        <tr>
+          <th>Email</th><th>Name</th><th>Roles</th><th>Active</th><th>Last login</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="userRows"></tbody>
+    </table>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  "use strict";
+
+  const KEY = "pms.sys.session";
+  const $ = (id) => document.getElementById(id);
+
+  let session = load();
+
+  function load() {
+    try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; }
+  }
+  function save(s) {
+    session = s;
+    if (s) sessionStorage.setItem(KEY, JSON.stringify(s));
+    else sessionStorage.removeItem(KEY);
+  }
+
+  function msg(el, text, kind) {
+    el.textContent = text;
+    el.className = "msg show " + (kind || "ok");
+  }
+  function clearMsg(el) { el.className = "msg"; el.textContent = ""; }
+
+  async function api(path, options = {}) {
+    const headers = Object.assign({}, options.headers);
+    if (options.body) headers["Content-Type"] = "application/json";
+    if (session?.accessToken) headers["Authorization"] = "Bearer " + session.accessToken;
+
+    const res = await fetch(path, Object.assign({}, options, { headers }));
+
+    if (res.status === 401) {
+      save(null);
+      render();
+      throw new Error("Session expired. Sign in again.");
+    }
+    if (res.status === 204) return null;
+
+    const text = await res.text();
+    const body = text ? JSON.parse(text) : null;
+
+    if (!res.ok) {
+      const detail = body?.detail || body?.title || res.statusText;
+      const err = new Error(detail);
+      err.status = res.status;
+      throw err;
+    }
+    return body;
+  }
+
+  function render() {
+    const signedIn = Boolean(session?.accessToken);
+    $("loginPanel").classList.toggle("hidden", signedIn);
+    $("statusPanel").classList.toggle("hidden", !signedIn);
+    $("seedPanel").classList.toggle("hidden", !signedIn);
+    $("usersPanel").classList.toggle("hidden", !signedIn);
+    $("signout").classList.toggle("hidden", !signedIn);
+    $("whoami").textContent = signedIn ? session.email : "not signed in";
+  }
+
+  // ---- auth -------------------------------------------------------------
+  $("sendLink").addEventListener("click", async () => {
+    clearMsg($("loginMsg"));
+    try {
+      await api("/api/auth/email/start", {
+        method: "POST",
+        body: JSON.stringify({ email: $("email").value.trim() })
+      });
+      msg($("loginMsg"), "Link requested. In Development the token is in the API console log.", "ok");
+    } catch (e) {
+      msg($("loginMsg"), e.message, "err");
+    }
+  });
+
+  $("verify").addEventListener("click", async () => {
+    clearMsg($("loginMsg"));
+    try {
+      const body = await api("/api/auth/email/verify", {
+        method: "POST",
+        body: JSON.stringify({ token: $("token").value.trim() })
+      });
+      save({
+        accessToken: body.tokens.accessToken,
+        refreshToken: body.tokens.refreshToken,
+        email: body.user.email
+      });
+      $("token").value = "";
+      render();
+      await refreshAll();
+    } catch (e) {
+      msg($("loginMsg"), e.message, "err");
+    }
+  });
+
+  $("signout").addEventListener("click", async () => {
+    try {
+      if (session?.refreshToken) {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: session.refreshToken })
+        });
+      }
+    } catch { /* signing out locally is enough */ }
+    save(null);
+    render();
+  });
+
+  // ---- status -----------------------------------------------------------
+  async function loadStatus() {
+    const s = await api("/api/sys/status");
+    $("stats").innerHTML = "";
+    const add = (k, v) => {
+      const d = document.createElement("div");
+      d.className = "stat";
+      d.innerHTML = '<div class="k"></div><div class="v"></div>';
+      d.querySelector(".k").textContent = k;
+      d.querySelector(".v").textContent = v;
+      $("stats").appendChild(d);
+    };
+    add("Environment", s.environment);
+    add("Seed provider", s.seedProvider);
+    add("Seed enabled", s.seedEnabled ? "yes" : "no");
+    add("Ensure schema", s.ensureSchema ? "yes" : "no");
+    add("Identity store", s.identityStore);
+    add("Users", String(s.userCount));
+
+    if (s.warning) msg($("statusMsg"), s.warning, "warn");
+    else clearMsg($("statusMsg"));
+
+    const sel = $("newRoles");
+    if (sel.options.length === 0) {
+      for (const role of s.roles) {
+        const o = document.createElement("option");
+        o.value = role; o.textContent = role;
+        sel.appendChild(o);
+      }
+    }
+  }
+
+  // ---- seeding ----------------------------------------------------------
+  $("runSeed").addEventListener("click", async () => {
+    clearMsg($("seedMsg"));
+    $("runSeed").disabled = true;
+    try {
+      const r = await api("/api/sys/seed", { method: "POST" });
+      msg($("seedMsg"), `Created ${r.usersCreated}, skipped ${r.usersSkipped} (${r.provider}).`, "ok");
+      await refreshAll();
+    } catch (e) {
+      msg($("seedMsg"), e.message, "err");
+    } finally {
+      $("runSeed").disabled = false;
+    }
+  });
+
+  $("refresh").addEventListener("click", () => refreshAll());
+
+  // ---- users ------------------------------------------------------------
+  async function loadUsers() {
+    const list = await api("/api/sys/users");
+    const rows = $("userRows");
+    rows.innerHTML = "";
+
+    for (const u of list) {
+      const tr = document.createElement("tr");
+
+      const email = document.createElement("td");
+      email.textContent = u.email;
+
+      const name = document.createElement("td");
+      name.textContent = u.displayName;
+
+      const roles = document.createElement("td");
+      for (const r of u.roles) {
+        const p = document.createElement("span");
+        p.className = "pill";
+        p.textContent = r;
+        roles.appendChild(p);
+      }
+
+      const active = document.createElement("td");
+      const ap = document.createElement("span");
+      ap.className = "pill " + (u.isActive ? "on" : "off");
+      ap.textContent = u.isActive ? "active" : "disabled";
+      active.appendChild(ap);
+
+      const last = document.createElement("td");
+      last.textContent = u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "—";
+
+      const actions = document.createElement("td");
+      actions.className = "actions";
+      const edit = document.createElement("button");
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => editUser(u));
+      const del = document.createElement("button");
+      del.className = "danger";
+      del.textContent = "Delete";
+      del.addEventListener("click", () => deleteUser(u));
+      actions.append(edit, del);
+
+      tr.append(email, name, roles, active, last, actions);
+      rows.appendChild(tr);
+    }
+  }
+
+  $("createUser").addEventListener("click", async () => {
+    clearMsg($("userMsg"));
+    const roles = Array.from($("newRoles").selectedOptions).map((o) => o.value);
+    try {
+      await api("/api/sys/users", {
+        method: "POST",
+        body: JSON.stringify({
+          email: $("newEmail").value.trim(),
+          displayName: $("newName").value.trim(),
+          isActive: true,
+          roles
+        })
+      });
+      $("newEmail").value = "";
+      $("newName").value = "";
+      msg($("userMsg"), "User created.", "ok");
+      await refreshAll();
+    } catch (e) {
+      msg($("userMsg"), e.message, "err");
+    }
+  });
+
+  async function editUser(u) {
+    clearMsg($("userMsg"));
+    const name = prompt("Display name", u.displayName);
+    if (name === null) return;
+    const roles = prompt("Roles, comma separated", u.roles.join(","));
+    if (roles === null) return;
+    const active = confirm("Is this account active? OK = active, Cancel = disabled");
+
+    try {
+      await api("/api/sys/users/" + u.id, {
+        method: "PUT",
+        body: JSON.stringify({
+          displayName: name.trim(),
+          isActive: active,
+          roles: roles.split(",").map((r) => r.trim()).filter(Boolean)
+        })
+      });
+      msg($("userMsg"), "User updated.", "ok");
+      await refreshAll();
+    } catch (e) {
+      msg($("userMsg"), e.message, "err");
+    }
+  }
+
+  async function deleteUser(u) {
+    clearMsg($("userMsg"));
+    if (!confirm(`Delete ${u.email}? This cannot be undone.`)) return;
+    try {
+      await api("/api/sys/users/" + u.id, { method: "DELETE" });
+      msg($("userMsg"), "User deleted.", "ok");
+      await refreshAll();
+    } catch (e) {
+      msg($("userMsg"), e.message, "err");
+    }
+  }
+
+  async function refreshAll() {
+    try {
+      await loadStatus();
+      await loadUsers();
+    } catch (e) {
+      msg($("statusMsg"), e.message, "err");
+    }
+  }
+
+  render();
+  if (session?.accessToken) refreshAll();
+})();
+</script>
+</body>
+</html>

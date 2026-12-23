@@ -86,6 +86,12 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - `PmsDbContext` maps the identity tables (`Users`, `UserSessions`, `RefreshTokens`, `LoginLinkTokens`,
   `ExternalLogins`) via `IEntityTypeConfiguration` classes in `Persistence/Configurations`. `User.Roles`
   is a primitive collection mapped to a JSON column.
+- The system console lives at `/sys` (`wwwroot/sys/index.html`) and talks to `/api/sys`. Every
+  `/api/sys` action requires the Administrator role; seeding is also refused outside Development unless
+  `Seed:Enabled`. Static files are served before authorisation, so the page itself is public HTML — keep
+  it free of data and let the API enforce access.
+- `IUserStore` gained `ListAsync` and `DeleteAsync` for the console. Any future SQL implementation must
+  provide both, or `/api/sys/users` breaks.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.
