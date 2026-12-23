@@ -1,0 +1,76 @@
+@model FormTemplateView
+@{
+    ViewData["Title"] = Model.Template.Title;
+}
+
+@functions {
+    private static string InputType(FormFieldType type) => type switch
+    {
+        FormFieldType.Email => "email",
+        FormFieldType.Number => "number",
+        FormFieldType.Date => "date",
+        _ => "text"
+    };
+}
+
+<h1>@Model.Template.Title</h1>
+
+@if (!string.IsNullOrWhiteSpace(Model.Template.Description))
+{
+    <p>@Model.Template.Description</p>
+}
+
+<p>
+    Key @Model.Template.Key &middot; version @Model.Template.Version &middot; @Model.Template.Status
+</p>
+
+@* Skeleton only: the POST handler is not implemented, so the submit button stays disabled. *@
+<form method="post">
+    @foreach (var formSection in Model.Schema.Sections)
+    {
+        <fieldset>
+            <legend>@formSection.Title</legend>
+
+            @foreach (var field in formSection.Fields)
+            {
+                <p>
+                    <label for="@field.Name">@field.Label</label>
+
+                    @switch (field.Type)
+                    {
+                        case FormFieldType.TextArea:
+                            <textarea id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly"></textarea>
+                            break;
+                        case FormFieldType.Select:
+                            <select id="@field.Name" name="@field.Name" disabled="@field.ReadOnly">
+                                <option value="">Select…</option>
+                                @foreach (var option in field.Options)
+                                {
+                                    <option value="@option">@option</option>
+                                }
+                            </select>
+                            break;
+                        case FormFieldType.Checkbox:
+                            <input type="checkbox" id="@field.Name" name="@field.Name" disabled="@field.ReadOnly" />
+                            break;
+                        default:
+                            <input type="@InputType(field.Type)" id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly" />
+                            break;
+                    }
+
+                    @if (field.Required)
+                    {
+                        <span>required</span>
+                    }
+
+                    @if (field.ReadOnly)
+                    {
+                        <span>read-only, supplied by the server</span>
+                    }
+                </p>
+            }
+        </fieldset>
+    }
+
+    <button type="submit" disabled>Submit</button>
+</form>

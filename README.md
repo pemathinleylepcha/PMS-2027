@@ -91,6 +91,8 @@ build is a real gate rather than a formality.
 | `POST /api/forms/templates/{id}/submissions` | Submit answers to a published template |
 | `GET /api/forms/submissions` | Caller's submissions, or all of them for an Administrator |
 | `GET /api/forms/submissions/{id}` | One submission, for its owner or an Administrator |
+| `GET /forms` | Server-rendered list of published forms (anonymous, skeleton) |
+| `GET /forms/{id}` | Server-rendered form fields for one published template (anonymous, skeleton) |
 | `GET /scalar/v1` | Interactive API docs (development only) |
 | `GET /` | Redirects to `/scalar/v1` in development only |
 | `GET /sys` | System console — one browser page for seeding and user CRUD |
@@ -234,6 +236,18 @@ dotnet run --project src/PMS.Api --Forms:Provider=Sql --Seed:Provider=Sql --Seed
 `EnsureSchema` creates the form tables along with the identity tables. The EF mapping and the unique
 index on `(Key, Version)` are covered by tests against SQLite; SQL Server itself is not verified on
 this machine.
+
+### Server-rendered skeleton
+
+`GET /forms` and `GET /forms/{id}` are MVC views under `src/PMS.Api/Views/FormsView/`, rendered by
+`FormsViewController`. They are deliberately plain: no CSS, no client script, no submission handler,
+and the submit button is disabled. Only published templates are rendered, which matches the API's
+visibility rule for a non-administrator, so the pages carry no drafts and no user data. The pages are
+anonymous because browser navigation cannot send a bearer token; submissions still go through
+`/api/forms` with a token.
+
+The view folder is `FormsView`, not `Forms`, because MVC resolves views from the controller name
+(`FormsViewController`). Renaming the controller means renaming the folder with it.
 
 ## System console
 

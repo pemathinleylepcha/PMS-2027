@@ -106,6 +106,15 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   uninterpretable.
 - SQLite cannot translate `ORDER BY` on `DateTimeOffset`, so `EfFormSubmissionStore` orders newest
   first in memory after materialising. Keep provider-specific ordering out of the query.
+- The API registers `AddControllersWithViews()`, not `AddControllers()`, so Razor views compile into
+  the assembly. `FormsViewController` renders `Views/FormsView/*.cshtml`: MVC resolves views from the
+  controller name, so the folder must match it. A mismatch surfaces as a 500 "view was not found",
+  not a 404.
+- Razor reads `@section` as a directive, so a loop variable named `section` fails the build with
+  `RZ2005`. Name it something else, e.g. `formSection`.
+- The skeleton form pages are `[AllowAnonymous]` and render published templates only. Do not add
+  drafts, submissions or user data to them without cookie authentication; a browser cannot send the
+  bearer token the API requires.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.

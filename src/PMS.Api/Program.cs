@@ -29,7 +29,7 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 // ---------------------------------------------------------------------------
 // API surface
 // ---------------------------------------------------------------------------
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddOpenApi();
 

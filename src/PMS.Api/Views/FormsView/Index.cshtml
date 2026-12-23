@@ -1,0 +1,37 @@
+@model IReadOnlyList<FormTemplateSummary>
+@{
+    ViewData["Title"] = "Forms";
+}
+
+<h1>Forms</h1>
+
+@if (Model.Count == 0)
+{
+    <p>No published forms yet.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Key</th>
+                <th>Version</th>
+                <th>Fields</th>
+                <th>Published</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var template in Model)
+            {
+                <tr>
+                    <td><a href="/forms/@template.Id">@template.Title</a></td>
+                    <td>@template.Key</td>
+                    <td>@template.Version</td>
+                    <td>@template.FieldCount</td>
+                    <td>@template.PublishedAt</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
