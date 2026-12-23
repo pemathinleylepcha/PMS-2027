@@ -142,6 +142,39 @@ curl -X POST http://localhost:5278/api/auth/email/verify \
   -H "Content-Type: application/json" \
   -d '{"token":"<token from the link>"}'
 ```
+
+## Seeding
+
+Development and test data is defined once in `SeedData` (`PMS.Application/Seeding`) and written by one
+of two seeders, so the in-memory and SQL paths cannot drift apart.
+
+| Seeder | Writes through | Use when |
+|---|---|---|
+| `InMemoryDataSeeder` | `IUserStore` | The app runs on the placeholder stores (the default) |
+| `SqlDataSeeder` | `PmsDbContext` | The app runs on SQL Server |
+
+Both are idempotent: rows are matched on the normalised email and skipped when present, so startup
+seeding on every launch never duplicates. `SeedResult` reports how many were created and skipped.
+
+```jsonc
+"Seed": {
+  "Enabled": false,      // Development seeds regardless; other environments must opt in
+  "Provider": "InMemory", // must match the store the API actually reads from
+  "EnsureSchema": false   // SQL only: EnsureCreated before seeding, a dev convenience
+}
+```
+
+`Provider` has to match the store in use. Seeding SQL while the API reads the in-memory stores writes
+rows nothing will ever read. To run on SQL Server locally:
+
+```bash
+dotnet run --project src/PMS.Api --Seed:Provider=Sql --Seed:EnsureSchema=true
+```
+
+`EnsureSchema` calls `EnsureCreated`, which is fine for a throwaway development database and must be
+replaced by migrations before anything real depends on the schema.
+
+Seeded accounts: `faculty@`, `hod@`, `dean@`, `hr@`, `vc@`, `admin@` `pms.local`, one per role.
 Errors use the problem-details contract with `code` and `traceId` extensions.
 
 ## Configuration

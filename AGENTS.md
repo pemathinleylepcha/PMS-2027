@@ -79,6 +79,13 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - `IEmailSender` is `DevelopmentEmailSender` in Development (logs the message, so the sign-in link is in
   the console) and `UnconfiguredEmailSender` elsewhere (throws). Wire SendGrid before relying on emailed
   links outside Development.
+- Seeding is one definition (`SeedData`) with two writers (`InMemoryDataSeeder`, `SqlDataSeeder`) chosen
+  by `Seed:Provider`. The provider must match the store the API reads from, or seeded rows are invisible.
+  Both seeders are idempotent on the normalised email. `Seed:EnsureSchema` uses `EnsureCreated` and is a
+  development convenience only — use migrations for anything real.
+- `PmsDbContext` maps the identity tables (`Users`, `UserSessions`, `RefreshTokens`, `LoginLinkTokens`,
+  `ExternalLogins`) via `IEntityTypeConfiguration` classes in `Persistence/Configurations`. `User.Roles`
+  is a primitive collection mapped to a JSON column.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.

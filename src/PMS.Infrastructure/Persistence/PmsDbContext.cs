@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PMS.Domain.Identity;
 
 namespace PMS.Infrastructure.Persistence;
 
@@ -8,6 +9,16 @@ namespace PMS.Infrastructure.Persistence;
 /// </summary>
 public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options) : DbContext(options)
 {
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
+
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<LoginLinkToken> LoginLinkTokens => Set<LoginLinkToken>();
+
+    public DbSet<ExternalLogin> ExternalLogins => Set<ExternalLogin>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

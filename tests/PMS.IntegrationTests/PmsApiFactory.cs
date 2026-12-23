@@ -22,6 +22,11 @@ public sealed class PmsApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("RateLimiting:EmailLogin:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:EmailLogin:WindowSeconds", "1");
 
+        // The test host runs on the in-memory stores, so the seeder must write to them too. Pinned
+        // explicitly so a change to the default cannot silently point tests at a database.
+        builder.UseSetting("Seed:Provider", "InMemory");
+        builder.UseSetting("Seed:EnsureSchema", "false");
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();

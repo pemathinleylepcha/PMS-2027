@@ -3,6 +3,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PMS.Api.Authentication;
 using PMS.Api.Errors;
 using PMS.Api.Middleware;
+using PMS.Api.Seeding;
 using PMS.Application;
 using PMS.Infrastructure;
 using PMS.Infrastructure.Persistence;
@@ -85,8 +86,8 @@ if (app.Environment.IsDevelopment())
         .AllowAnonymous()
         .ExcludeFromDescription();
 
-    await DevelopmentIdentitySeeder
-        .SeedAsync(app.Services, app.Logger)
+    await StartupDataSeeder
+        .SeedAsync(app.Services, app.Configuration, app.Environment, app.Logger)
         .ConfigureAwait(false);
 }
 

@@ -4,11 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using PMS.Application.Common.Abstractions;
 using PMS.Application.Identity.Abstractions;
+using PMS.Application.Seeding;
 using PMS.Infrastructure.Authentication;
 using PMS.Infrastructure.Caching;
 using PMS.Infrastructure.Email;
 using PMS.Infrastructure.Identity;
 using PMS.Infrastructure.Persistence;
+using PMS.Infrastructure.Seeding;
 
 namespace PMS.Infrastructure;
 
@@ -53,8 +55,29 @@ public static class DependencyInjection
         }
 
         AddIdentity(services, configuration, environment);
+        AddSeeding(services, configuration);
 
         return services;
+    }
+
+    private static void AddSeeding(IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddOptions<SeedOptions>()
+            .Bind(configuration.GetSection(SeedOptions.SectionName));
+
+        var provider = configuration.GetSection(SeedOptions.SectionName).Get<SeedOptions>()?.Provider
+            ?? SeedProviders.InMemory;
+
+        // The seeder must write to the same store the application reads from, or seeded rows are
+        // invisible to the running API. Provider is configuration, not a runtime guess.
+        if (SeedProviders.IsSql(provider))
+        {
+            services.AddScoped<IDataSeeder, SqlDataSeeder>();
+        }
+        else
+        {
+            services.AddScoped<IDataSeeder, InMemoryDataSeeder>();
+        }
     }
 
     private static void AddIdentity(
