@@ -69,7 +69,9 @@ build is a real gate rather than a formality.
 
 | Route | Purpose |
 |---|---|
-| `POST /api/auth/login` | Email + password → bearer access token and refresh token |
+| `POST /api/auth/email/start` | Email a single-use sign-in link (always 202) |
+| `POST /api/auth/email/verify` | Exchange the emailed link token for a session |
+| `POST /api/auth/external` | Exchange an external provider's ID token for a session |
 | `POST /api/auth/refresh` | Rotate a single-use refresh token into a new pair |
 | `POST /api/auth/logout` | Revoke the session that owns a refresh token (anonymous, idempotent) |
 | `POST /api/auth/logout-all` | Revoke every active session for the caller |
@@ -86,20 +88,41 @@ Every response carries `X-Correlation-Id`; an inbound value is reused, otherwise
 
 ## Authentication
 
-Bearer JWT access tokens (HS256, 15 minutes) plus opaque refresh tokens (7 days) that are stored
-server-side as SHA-256 hashes and rotated on every use. Reusing a consumed refresh token is treated as
-a leak and revokes the whole session. Authorisation is deny-by-default: an endpoint must opt out with
-`[AllowAnonymous]` to be reachable, so an unmatched route returns 401 rather than 404.
+Passwordless. There is no password anywhere in the system: identity is proven either by a single-use
+link delivered to the account's email, or by an external OAuth/OIDC provider.
+
+**Email link flow.** `POST /api/auth/email/start` issues a 256-bit token, stores only its SHA-256 hash,
+and emails `{Auth:MagicLinkBaseUrl}?token=...`. The frontend page reads `token` from the query string
+and posts it to `/api/auth/email/verify`, which consumes the link and returns a session. The link is
+single-use, expires after `Auth:LoginLinkLifetime` (15 minutes), and is never accepted as a GET so it
+cannot leak through caches or referrers. `start` always answers 202 with the same body, so it cannot be
+used to enumerate accounts.
+
+**External providers.** `POST /api/auth/external` takes a provider key and an ID token. The token is
+validated against the provider's published OIDC metadata — signature, issuer, audience, lifetime — and
+never trusted unverified. A first sign-in links the provider subject to an existing provisioned account
+by verified email; an unverified email claim is refused. Providers are configured under
+`ExternalProviders:Providers` and are rejected while `Authority` or `ClientId` is empty.
+
+**Sessions and tokens.** Bearer JWT access tokens (HS256, 15 minutes) plus opaque refresh tokens
+(7 days) stored as SHA-256 hashes and rotated on every use. Reusing a consumed refresh token is treated
+as a leak and revokes the whole session. Authorisation is deny-by-default: an endpoint must opt out with
+`[AllowAnonymous]`, so an unmatched route returns 401 rather than 404.
+
+**Rate limiting.** `email/start`, `email/verify` and `external` are limited per client IP
+(`RateLimiting:EmailLogin:PermitLimit`, default 10 per minute) because each request can send mail.
 
 Identity stores are in-memory placeholders (`InMemoryUserStore`, `InMemorySessionStore`,
-`InMemoryRefreshTokenStore`) behind `IUserStore` / `ISessionStore` / `IRefreshTokenStore`. Replace the
-registrations in `PMS.Infrastructure/DependencyInjection.cs` with EF Core and Redis implementations
-without touching the application layer.
+`InMemoryRefreshTokenStore`, `InMemoryLoginLinkStore`, `InMemoryExternalLoginStore`) behind
+`IUserStore` / `ISessionStore` / `IRefreshTokenStore` / `ILoginLinkStore` / `IExternalLoginStore`.
+Replace the registrations in `PMS.Infrastructure/DependencyInjection.cs` with EF Core and Redis
+implementations without touching the application layer.
 
 ### Development sign-in
 
-In Development the API seeds one account per role and mints an ephemeral signing key, so login works
-without any secret configuration. Tokens stop validating when the process restarts.
+In Development the API seeds one account per role, mints an ephemeral signing key, and logs outgoing
+email instead of sending it — so the sign-in link appears in the API console. Tokens stop validating
+when the process restarts.
 
 | Email | Role |
 |---|---|
@@ -110,13 +133,14 @@ without any secret configuration. Tokens stop validating when the process restar
 | `vc@pms.local` | ViceChancellor |
 | `admin@pms.local` | Administrator |
 
-The fixture password is `Pms!Dev2027`, overridable with `Auth:SeedPassword`. It protects accounts that
-exist only in the in-memory store and is not a production credential.
-
 ```bash
-curl -X POST http://localhost:5278/api/auth/login \
+curl -X POST http://localhost:5278/api/auth/email/start \
   -H "Content-Type: application/json" \
-  -d '{"email":"faculty@pms.local","password":"Pms!Dev2027"}'
+  -d '{"email":"faculty@pms.local"}'
+# then copy the token from the logged link and:
+curl -X POST http://localhost:5278/api/auth/email/verify \
+  -H "Content-Type: application/json" \
+  -d '{"token":"<token from the link>"}'
 ```
 Errors use the problem-details contract with `code` and `traceId` extensions.
 

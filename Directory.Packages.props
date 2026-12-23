@@ -15,6 +15,12 @@
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup Label="External identity providers — aligned with the IdentityModel band pulled in by JwtBearer">
+    <PackageVersion Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.19.2" />
   </ItemGroup>
 
   <ItemGroup Label="Transitive pins — override vulnerable versions pulled in by framework packages">

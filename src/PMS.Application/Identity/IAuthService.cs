@@ -1,12 +1,23 @@
 namespace PMS.Application.Identity;
 
 /// <summary>
-/// Sign-in, token rotation and session lifecycle. The API layer only translates HTTP to these calls;
-/// all credential, rotation and revocation rules live here.
+/// Passwordless sign-in, token rotation and session lifecycle. The API layer only translates HTTP to
+/// these calls; all link, rotation and revocation rules live here.
 /// </summary>
 public interface IAuthService
 {
-    Task<AuthResult> LoginAsync(LoginCommand command, CancellationToken cancellationToken);
+    /// <summary>
+    /// Issues a single-use sign-in link for a provisioned account and emails it. Returns
+    /// <see langword="true"/> when a link was sent. Callers must not reveal that value to the client,
+    /// so an unknown address is indistinguishable from a delivered link.
+    /// </summary>
+    Task<bool> StartEmailLoginAsync(StartEmailLoginCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Exchanges an emailed link token for a session. The link is single-use.</summary>
+    Task<AuthResult> VerifyEmailLinkAsync(VerifyEmailLinkCommand command, CancellationToken cancellationToken);
+
+    /// <summary>Exchanges a validated external provider ID token for a session.</summary>
+    Task<AuthResult> LoginWithExternalAsync(ExternalLoginCommand command, CancellationToken cancellationToken);
 
     Task<AuthResult> RefreshAsync(RefreshCommand command, CancellationToken cancellationToken);
 

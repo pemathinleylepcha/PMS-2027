@@ -8,13 +8,14 @@ public enum AuthFailureReason
     InvalidToken,
     TokenExpired,
     TokenRevoked,
-    SessionExpired
+    SessionExpired,
+    ProviderNotSupported
 }
 
 /// <summary>A refused authentication attempt.</summary>
 public sealed record AuthFailure(AuthFailureReason Reason, string Message);
 
-/// <summary>The token pair returned by login and refresh.</summary>
+/// <summary>The token pair returned by sign-in and refresh.</summary>
 public sealed record AuthTokens(
     string AccessToken,
     DateTimeOffset AccessTokenExpiresAt,
@@ -30,7 +31,7 @@ public sealed record AuthenticatedUser(
     IReadOnlyList<string> Roles,
     Guid SessionId);
 
-/// <summary>Outcome of a login or refresh: either a token pair plus user, or a failure.</summary>
+/// <summary>Outcome of a sign-in or refresh: either a token pair plus user, or a failure.</summary>
 public sealed record AuthResult(AuthTokens? Tokens, AuthenticatedUser? User, AuthFailure? Failure)
 {
     public bool Succeeded => Failure is null;
@@ -41,8 +42,18 @@ public sealed record AuthResult(AuthTokens? Tokens, AuthenticatedUser? User, Aut
         new(null, null, new AuthFailure(reason, message));
 }
 
-/// <summary>Credentials plus request context captured at sign-in.</summary>
-public sealed record LoginCommand(string Email, string Password, string? IpAddress, string? UserAgent);
+/// <summary>A request for a sign-in link, plus the context it was requested from.</summary>
+public sealed record StartEmailLoginCommand(string Email, string? IpAddress, string? UserAgent);
+
+/// <summary>Exchange of an emailed link token for a session.</summary>
+public sealed record VerifyEmailLinkCommand(string Token, string? IpAddress, string? UserAgent);
+
+/// <summary>Exchange of an external provider's ID token for a session.</summary>
+public sealed record ExternalLoginCommand(
+    string Provider,
+    string IdToken,
+    string? IpAddress,
+    string? UserAgent);
 
 /// <summary>A refresh request plus request context.</summary>
 public sealed record RefreshCommand(string RefreshToken, string? IpAddress, string? UserAgent);

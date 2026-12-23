@@ -23,7 +23,7 @@ builder.Host.UseSerilog((context, services, configuration) => configuration
 // Layers
 // ---------------------------------------------------------------------------
 builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 
 // ---------------------------------------------------------------------------
 // API surface
@@ -44,6 +44,7 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 // Authentication / authorisation — bearer JWT, deny by default.
 // ---------------------------------------------------------------------------
 builder.Services.AddPmsJwtAuthentication(builder.Configuration, builder.Environment);
+builder.Services.AddPmsRateLimiting(builder.Configuration);
 
 // ---------------------------------------------------------------------------
 // Health checks — liveness never touches dependencies; readiness does.
@@ -71,6 +72,7 @@ app.UseSerilogRequestLogging();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {
@@ -84,7 +86,7 @@ if (app.Environment.IsDevelopment())
         .ExcludeFromDescription();
 
     await DevelopmentIdentitySeeder
-        .SeedAsync(app.Services, app.Configuration, app.Logger)
+        .SeedAsync(app.Services, app.Logger)
         .ConfigureAwait(false);
 }
 

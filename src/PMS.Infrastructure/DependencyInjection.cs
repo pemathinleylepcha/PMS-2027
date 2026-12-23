@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using PMS.Application.Common.Abstractions;
 using PMS.Application.Identity.Abstractions;
 using PMS.Infrastructure.Authentication;
@@ -16,10 +17,14 @@ namespace PMS.Infrastructure;
 /// </summary>
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(environment);
 
         var connectionString = configuration.GetConnectionString("Pms")
             ?? "Server=(localdb)\\MSSQLLocalDB;Database=Pms;Trusted_Connection=True;TrustServerCertificate=True";
@@ -47,23 +52,41 @@ public static class DependencyInjection
             services.AddDistributedMemoryCache();
         }
 
-        AddIdentity(services, configuration);
+        AddIdentity(services, configuration, environment);
 
         return services;
     }
 
-    private static void AddIdentity(IServiceCollection services, IConfiguration configuration)
+    private static void AddIdentity(
+        IServiceCollection services,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName));
 
-        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        services.AddOptions<ExternalProvidersOptions>()
+            .Bind(configuration.GetSection(ExternalProvidersOptions.SectionName));
+
         services.AddSingleton<IAccessTokenIssuer, JwtTokenService>();
+        services.AddSingleton<IExternalIdentityValidator, OidcExternalIdentityValidator>();
+
+        if (environment.IsDevelopment())
+        {
+            // No provider configured locally: log the message so the sign-in link is visible in the console.
+            services.AddSingleton<IEmailSender, DevelopmentEmailSender>();
+        }
+        else
+        {
+            services.AddSingleton<IEmailSender, UnconfiguredEmailSender>();
+        }
 
         // Placeholder stores. Swap these registrations for EF Core / Redis implementations without
         // touching the application layer, which only depends on the abstractions.
         services.AddSingleton<IUserStore, InMemoryUserStore>();
         services.AddSingleton<ISessionStore, InMemorySessionStore>();
         services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
+        services.AddSingleton<ILoginLinkStore, InMemoryLoginLinkStore>();
+        services.AddSingleton<IExternalLoginStore, InMemoryExternalLoginStore>();
     }
 }

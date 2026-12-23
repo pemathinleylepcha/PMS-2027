@@ -70,10 +70,15 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   startup so login works without configuration; tokens stop validating on restart.
 - Authorisation uses a fallback policy requiring an authenticated user. Any new endpoint must add
   `[AllowAnonymous]` to be reachable, and unmatched routes return 401 rather than 404.
-- Identity stores are in-memory singletons behind `IUserStore` / `ISessionStore` / `IRefreshTokenStore`.
-  They hold object references, so `UpdateAsync` is effectively a no-op; do not rely on them for
-  durability. Swap the registrations in `PMS.Infrastructure/DependencyInjection.cs` for EF Core and
-  Redis implementations.
+- Identity stores are in-memory singletons behind `IUserStore` / `ISessionStore` / `IRefreshTokenStore` /
+  `ILoginLinkStore` / `IExternalLoginStore`. They hold object references, so `UpdateAsync` is
+  effectively a no-op; do not rely on them for durability. Swap the registrations in
+  `PMS.Infrastructure/DependencyInjection.cs` for EF Core and Redis implementations.
+- Authentication is passwordless. There is no password hash, no `IPasswordHasher`, and no password
+  column — do not reintroduce one. Sign-in is an emailed single-use link or an external OIDC provider.
+- `IEmailSender` is `DevelopmentEmailSender` in Development (logs the message, so the sign-in link is in
+  the console) and `UnconfiguredEmailSender` elsewhere (throws). Wire SendGrid before relying on emailed
+  links outside Development.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.

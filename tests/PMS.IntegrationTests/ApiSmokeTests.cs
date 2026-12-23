@@ -1,12 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace PMS.IntegrationTests;
 
-public sealed class ApiSmokeTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ApiSmokeTests(PmsApiFactory factory)
+    : IClassFixture<PmsApiFactory>
 {
     [Fact]
     public async Task Liveness_endpoint_reports_healthy()
@@ -77,24 +76,48 @@ public sealed class ApiSmokeTests(WebApplicationFactory<Program> factory)
     public async Task Unknown_route_with_a_token_returns_404_problem_details()
     {
         using var client = factory.CreateClient();
-
-        using var login = await client.PostAsJsonAsync(
-            new Uri("/api/auth/login", UriKind.Relative),
-            new { email = "faculty@pms.local", password = "Pms!Dev2027" });
-
-        login.EnsureSuccessStatusCode();
-
-        var tokens = await login.Content.ReadFromJsonAsync<LoginResponseDto>();
-
-        Assert.NotNull(tokens);
+        var accessToken = await SignInAsync(client, "faculty@pms.local");
 
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/does-not-exist");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.Tokens.AccessToken);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
         using var response = await client.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    private async Task<string> SignInAsync(HttpClient client, string email)
+    {
+        using var start = await client.PostAsJsonAsync(
+            new Uri("/api/auth/email/start", UriKind.Relative),
+            new { email });
+
+        start.EnsureSuccessStatusCode();
+
+        var sent = factory.Emails.LastFor(email);
+
+        Assert.NotNull(sent);
+
+        const string marker = "token=";
+        var index = sent.PlainTextBody.IndexOf(marker, StringComparison.Ordinal);
+
+        Assert.True(index >= 0, $"No token in the sign-in link: {sent.PlainTextBody}");
+
+        var token = Uri.UnescapeDataString(
+            sent.PlainTextBody[(index + marker.Length)..].Split('\n', '\r')[0].Trim());
+
+        using var verify = await client.PostAsJsonAsync(
+            new Uri("/api/auth/email/verify", UriKind.Relative),
+            new { token });
+
+        verify.EnsureSuccessStatusCode();
+
+        var body = await verify.Content.ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(body);
+
+        return body.Tokens.AccessToken;
     }
 
     private sealed record LoginResponseDto(LoginTokensDto Tokens);

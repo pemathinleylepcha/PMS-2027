@@ -2,12 +2,18 @@ using System.ComponentModel.DataAnnotations;
 
 namespace PMS.Api.Contracts.Auth;
 
-/// <summary>Credentials submitted to <c>POST /api/auth/login</c>.</summary>
-public sealed record LoginRequest(
-    [Required, EmailAddress, MaxLength(320)] string Email,
-    [Required, MinLength(8), MaxLength(256)] string Password);
+/// <summary>Address to send a sign-in link to.</summary>
+public sealed record StartEmailLoginRequest([Required, EmailAddress, MaxLength(320)] string Email);
 
-/// <summary>Refresh token submitted to <c>POST /api/auth/refresh</c>.</summary>
+/// <summary>The single-use token taken from the emailed link.</summary>
+public sealed record VerifyEmailLinkRequest([Required, MaxLength(512)] string Token);
+
+/// <summary>An external provider's ID token, exchanged for a PMS session.</summary>
+public sealed record ExternalLoginRequest(
+    [Required, MaxLength(64)] string Provider,
+    [Required, MaxLength(8192)] string IdToken);
+
+/// <summary>Refresh token submitted to <c>POST /api/auth/refresh</c> or <c>POST /api/auth/logout</c>.</summary>
 public sealed record RefreshRequest([Required, MaxLength(512)] string RefreshToken);
 
 /// <summary>Refresh token submitted to <c>POST /api/auth/logout</c>.</summary>
@@ -30,7 +36,7 @@ public sealed record CurrentUserResponse(
     IReadOnlyList<string> Roles,
     Guid SessionId);
 
-/// <summary>Login result: the token pair and the user it belongs to.</summary>
+/// <summary>Sign-in result: the token pair and the user it belongs to.</summary>
 public sealed record LoginResponse(AuthTokensResponse Tokens, CurrentUserResponse User);
 
 /// <summary>One active session belonging to the caller.</summary>
@@ -45,3 +51,9 @@ public sealed record SessionResponse(
 
 /// <summary>How many sessions "sign out everywhere" revoked.</summary>
 public sealed record LogoutAllResponse(int RevokedSessions);
+
+/// <summary>
+/// Acknowledgement of a sign-in link request. Deliberately carries no information about whether the
+/// address is provisioned, so the endpoint cannot be used to enumerate accounts.
+/// </summary>
+public sealed record StartEmailLoginResponse(string Message);

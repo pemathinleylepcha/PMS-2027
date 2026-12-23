@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using PMS.Api.Authentication;
 using PMS.Api.Contracts.Auth;
 using PMS.Application.Identity;
@@ -7,27 +8,79 @@ using PMS.Application.Identity;
 namespace PMS.Api.Controllers;
 
 /// <summary>
-/// Sign-in, token rotation and session lifecycle. Credential and rotation rules live in
-/// <see cref="IAuthService"/>; this controller only translates HTTP to those calls.
+/// Passwordless sign-in, token rotation and session lifecycle. Credential, link and rotation rules live
+/// in <see cref="IAuthService"/>; this controller only translates HTTP to those calls.
 /// </summary>
 [ApiController]
 [Route("api/auth")]
 public sealed class AuthController(IAuthService auth) : ControllerBase
 {
-    /// <summary>Exchanges email and password for a bearer access token and a refresh token.</summary>
-    [HttpPost("login")]
+    /// <summary>
+    /// Emails a single-use sign-in link. Always answers 202, whether or not the address is provisioned,
+    /// so the endpoint cannot be used to discover accounts.
+    /// </summary>
+    [HttpPost("email/start")]
     [AllowAnonymous]
-    [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<LoginResponse>> LoginAsync(
-        LoginRequest request,
+    [EnableRateLimiting(RateLimitPolicies.EmailLogin)]
+    [ProducesResponseType<StartEmailLoginResponse>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<StartEmailLoginResponse>> StartEmailLoginAsync(
+        StartEmailLoginRequest request,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var result = await auth.LoginAsync(
-            new LoginCommand(request.Email, request.Password, ClientIpAddress(), UserAgent()),
+        await auth.StartEmailLoginAsync(
+            new StartEmailLoginCommand(request.Email, ClientIpAddress(), UserAgent()),
+            cancellationToken).ConfigureAwait(false);
+
+        return Accepted(
+            new StartEmailLoginResponse("If that address has a PMS account, a sign-in link is on its way."));
+    }
+
+    /// <summary>Exchanges the emailed link token for a session. The link is single-use.</summary>
+    [HttpPost("email/verify")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.EmailLogin)]
+    [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<LoginResponse>> VerifyEmailLinkAsync(
+        VerifyEmailLinkRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await auth.VerifyEmailLinkAsync(
+            new VerifyEmailLinkCommand(request.Token, ClientIpAddress(), UserAgent()),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded)
+        {
+            return Failure(result.Failure!);
+        }
+
+        return Ok(new LoginResponse(ToTokens(result.Tokens!), ToUser(result.User!)));
+    }
+
+    /// <summary>Exchanges an external provider's ID token for a session.</summary>
+    [HttpPost("external")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.EmailLogin)]
+    [ProducesResponseType<LoginResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<LoginResponse>> ExternalLoginAsync(
+        ExternalLoginRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var result = await auth.LoginWithExternalAsync(
+            new ExternalLoginCommand(request.Provider, request.IdToken, ClientIpAddress(), UserAgent()),
             cancellationToken).ConfigureAwait(false);
 
         if (!result.Succeeded)

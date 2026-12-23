@@ -10,14 +10,17 @@ public sealed class AuthService(
     IUserStore users,
     ISessionStore sessions,
     IRefreshTokenStore refreshTokens,
-    IPasswordHasher passwordHasher,
+    ILoginLinkStore loginLinks,
+    IExternalLoginStore externalLogins,
+    IExternalIdentityValidator externalIdentityValidator,
+    IEmailSender emailSender,
     IAccessTokenIssuer accessTokens,
     IClock clock,
     IOptions<AuthOptions> options) : IAuthService
 {
     private AuthOptions Options => options.Value;
 
-    public async Task<AuthResult> LoginAsync(LoginCommand command, CancellationToken cancellationToken)
+    public async Task<bool> StartEmailLoginAsync(StartEmailLoginCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -25,38 +28,162 @@ public sealed class AuthService(
             .FindByNormalizedEmailAsync(NormalizeEmail(command.Email), cancellationToken)
             .ConfigureAwait(false);
 
-        // Verify even when the account is unknown so response timing does not reveal which emails exist.
-        var passwordValid = passwordHasher.Verify(command.Password, user?.PasswordHash ?? string.Empty);
-
-        if (user is null || !passwordValid)
+        // Unknown, disabled or out-of-domain addresses get no link. The caller still answers 202 so the
+        // response cannot be used to discover which addresses are provisioned.
+        if (user is null || !user.IsActive || !IsDomainAllowed(user.Email))
         {
-            return AuthResult.Fail(AuthFailureReason.InvalidCredentials, "Email or password is incorrect.");
+            return false;
         }
 
-        if (!user.IsActive)
+        var now = clock.UtcNow;
+        var token = OpaqueToken.Create();
+
+        await loginLinks.AddAsync(
+            new LoginLinkToken
+            {
+                UserId = user.Id,
+                Email = user.Email,
+                TokenHash = token.Hash,
+                CreatedAt = now,
+                ExpiresAt = now + Options.LoginLinkLifetime,
+                RequestedIpAddress = command.IpAddress,
+                RequestedUserAgent = command.UserAgent
+            },
+            cancellationToken).ConfigureAwait(false);
+
+        var link = BuildMagicLink(token.PlainText);
+
+        await emailSender.SendAsync(
+            new EmailMessage(
+                user.Email,
+                "Your PMS sign-in link",
+                $"""
+                 Hello {user.DisplayName},
+
+                 Use the link below to sign in to PMS. It expires in
+                 {Math.Round(Options.LoginLinkLifetime.TotalMinutes)} minutes and can be used once.
+
+                 {link}
+
+                 If you did not request this, you can ignore this email.
+                 """),
+            cancellationToken).ConfigureAwait(false);
+
+        return true;
+    }
+
+    public async Task<AuthResult> VerifyEmailLinkAsync(VerifyEmailLinkCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var now = clock.UtcNow;
+        var link = await loginLinks
+            .FindByHashAsync(TokenHash.Compute(command.Token), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (link is null)
+        {
+            return AuthResult.Fail(AuthFailureReason.InvalidToken, "This sign-in link is not recognised.");
+        }
+
+        if (link.ConsumedAt is not null)
+        {
+            return AuthResult.Fail(AuthFailureReason.TokenRevoked, "This sign-in link has already been used.");
+        }
+
+        if (link.ExpiresAt <= now)
+        {
+            return AuthResult.Fail(AuthFailureReason.TokenExpired, "This sign-in link has expired. Request a new one.");
+        }
+
+        var user = await users.FindByIdAsync(link.UserId, cancellationToken).ConfigureAwait(false);
+
+        if (user is null || !user.IsActive)
         {
             return AuthResult.Fail(AuthFailureReason.AccountDisabled, "This account is disabled.");
         }
 
-        var now = clock.UtcNow;
-        var session = new UserSession
+        link.ConsumedAt = now;
+        await loginLinks.UpdateAsync(link, cancellationToken).ConfigureAwait(false);
+
+        user.EmailVerifiedAt ??= now;
+
+        return await SignInAsync(user, command.IpAddress, command.UserAgent, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<AuthResult> LoginWithExternalAsync(ExternalLoginCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var identity = await externalIdentityValidator
+            .ValidateAsync(command.Provider, command.IdToken, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (identity is null)
         {
-            UserId = user.Id,
-            CreatedAt = now,
-            LastSeenAt = now,
-            ExpiresAt = now + Options.SessionLifetime,
-            IpAddress = command.IpAddress,
-            UserAgent = command.UserAgent
-        };
+            return AuthResult.Fail(AuthFailureReason.InvalidToken, "The provider token could not be validated.");
+        }
 
-        await sessions.AddAsync(session, cancellationToken).ConfigureAwait(false);
+        var now = clock.UtcNow;
+        var link = await externalLogins
+            .FindAsync(identity.Provider, identity.Subject, cancellationToken)
+            .ConfigureAwait(false);
 
-        var tokens = await IssueAsync(user, session, now, cancellationToken).ConfigureAwait(false);
+        User? user;
 
-        user.LastLoginAt = now;
-        await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+        if (link is not null)
+        {
+            link.LastUsedAt = now;
+            await externalLogins.UpdateAsync(link, cancellationToken).ConfigureAwait(false);
 
-        return AuthResult.Success(tokens, ToAuthenticatedUser(user, session.Id));
+            user = await users.FindByIdAsync(link.UserId, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // First sign-in with this provider: link it to an existing provisioned account by email.
+            // A provider-verified email is required, otherwise anyone could claim an address.
+            if (!identity.EmailVerified || string.IsNullOrWhiteSpace(identity.Email))
+            {
+                return AuthResult.Fail(
+                    AuthFailureReason.InvalidCredentials,
+                    "The provider did not return a verified email address.");
+            }
+
+            user = await users
+                .FindByNormalizedEmailAsync(NormalizeEmail(identity.Email), cancellationToken)
+                .ConfigureAwait(false);
+
+            if (user is null)
+            {
+                return AuthResult.Fail(
+                    AuthFailureReason.InvalidCredentials,
+                    "No PMS account is provisioned for this address.");
+            }
+
+            await externalLogins.AddAsync(
+                new ExternalLogin
+                {
+                    UserId = user.Id,
+                    Provider = identity.Provider,
+                    ProviderSubject = identity.Subject,
+                    Email = identity.Email,
+                    LinkedAt = now,
+                    LastUsedAt = now
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        if (user is null || !user.IsActive)
+        {
+            return AuthResult.Fail(AuthFailureReason.AccountDisabled, "This account is disabled.");
+        }
+
+        if (identity.EmailVerified)
+        {
+            user.EmailVerifiedAt ??= now;
+        }
+
+        return await SignInAsync(user, command.IpAddress, command.UserAgent, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<AuthResult> RefreshAsync(RefreshCommand command, CancellationToken cancellationToken)
@@ -110,7 +237,7 @@ public sealed class AuthService(
         }
 
         token.ConsumedAt = now;
-        var replacement = RefreshTokenValue.Create();
+        var replacement = OpaqueToken.Create();
         token.ReplacedByHash = replacement.Hash;
         await refreshTokens.UpdateAsync(token, cancellationToken).ConfigureAwait(false);
 
@@ -214,13 +341,27 @@ public sealed class AuthService(
             .ToArray();
     }
 
-    private async Task<AuthTokens> IssueAsync(
+    private async Task<AuthResult> SignInAsync(
         User user,
-        UserSession session,
-        DateTimeOffset now,
+        string? ipAddress,
+        string? userAgent,
         CancellationToken cancellationToken)
     {
-        var refresh = RefreshTokenValue.Create();
+        var now = clock.UtcNow;
+
+        var session = new UserSession
+        {
+            UserId = user.Id,
+            CreatedAt = now,
+            LastSeenAt = now,
+            ExpiresAt = now + Options.SessionLifetime,
+            IpAddress = ipAddress,
+            UserAgent = userAgent
+        };
+
+        await sessions.AddAsync(session, cancellationToken).ConfigureAwait(false);
+
+        var refresh = OpaqueToken.Create();
         var entity = new RefreshToken
         {
             SessionId = session.Id,
@@ -232,9 +373,14 @@ public sealed class AuthService(
 
         await refreshTokens.AddAsync(entity, cancellationToken).ConfigureAwait(false);
 
+        user.LastLoginAt = now;
+        await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+
         var access = accessTokens.Issue(user, session.Id);
 
-        return new AuthTokens(access.Value, access.ExpiresAt, refresh.PlainText, entity.ExpiresAt, session.Id);
+        return AuthResult.Success(
+            new AuthTokens(access.Value, access.ExpiresAt, refresh.PlainText, entity.ExpiresAt, session.Id),
+            ToAuthenticatedUser(user, session.Id));
     }
 
     private async Task RevokeSessionAsync(
@@ -248,6 +394,35 @@ public sealed class AuthService(
         await refreshTokens
             .RevokeAllForSessionAsync(session.Id, now, reason, cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private string BuildMagicLink(string token)
+    {
+        var baseUrl = Options.MagicLinkBaseUrl;
+        var separator = baseUrl.Contains('?', StringComparison.Ordinal) ? '&' : '?';
+
+        return $"{baseUrl}{separator}token={Uri.EscapeDataString(token)}";
+    }
+
+    private bool IsDomainAllowed(string email)
+    {
+        var allowed = Options.AllowedEmailDomains;
+
+        if (allowed.Count == 0)
+        {
+            return true;
+        }
+
+        var at = email.LastIndexOf('@');
+
+        if (at < 0 || at == email.Length - 1)
+        {
+            return false;
+        }
+
+        var domain = email[(at + 1)..];
+
+        return allowed.Contains(domain, StringComparer.OrdinalIgnoreCase);
     }
 
     private static AuthenticatedUser ToAuthenticatedUser(User user, Guid sessionId) =>

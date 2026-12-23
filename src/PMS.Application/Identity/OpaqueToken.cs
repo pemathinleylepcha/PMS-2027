@@ -16,15 +16,16 @@ public static class TokenHash
 }
 
 /// <summary>
-/// A freshly generated refresh token: the value handed to the client and the hash stored server-side.
+/// A freshly generated opaque token: the value handed to the client and the hash stored server-side.
+/// Used for both refresh tokens and single-use sign-in links.
 /// </summary>
-public sealed record RefreshTokenValue(string PlainText, string Hash)
+public sealed record OpaqueToken(string PlainText, string Hash)
 {
     /// <summary>Creates a 256-bit random token encoded as base64url.</summary>
-    public static RefreshTokenValue Create()
+    public static OpaqueToken Create()
     {
         var plainText = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 
-        return new RefreshTokenValue(plainText, TokenHash.Compute(plainText));
+        return new OpaqueToken(plainText, TokenHash.Compute(plainText));
     }
 }

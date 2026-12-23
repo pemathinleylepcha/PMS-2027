@@ -23,8 +23,12 @@ public static class DependencyInjection
             .Validate(
                 options => options.AccessTokenLifetime > TimeSpan.Zero
                     && options.RefreshTokenLifetime > TimeSpan.Zero
-                    && options.SessionLifetime > TimeSpan.Zero,
-                "Auth token and session lifetimes must all be positive.")
+                    && options.SessionLifetime > TimeSpan.Zero
+                    && options.LoginLinkLifetime > TimeSpan.Zero,
+                "Auth token, link and session lifetimes must all be positive.")
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.MagicLinkBaseUrl),
+                "Auth:MagicLinkBaseUrl must be set so emailed sign-in links have a destination.")
             .ValidateOnStart();
 
         services.AddScoped<IAuthService, AuthService>();

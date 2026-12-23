@@ -2,25 +2,68 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace PMS.IntegrationTests;
 
 /// <summary>
-/// End-to-end coverage of the authentication surface: login, bearer enforcement, refresh rotation,
-/// reuse detection, logout and session listing. Each test uses a different seeded role so the shared
-/// in-memory store cannot make one test depend on another.
+/// End-to-end coverage of the passwordless authentication surface: link request, link exchange, bearer
+/// enforcement, refresh rotation, reuse detection, logout and session listing.
 /// </summary>
-public sealed class AuthTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class AuthTests(PmsApiFactory factory)
+    : IClassFixture<PmsApiFactory>
 {
-    private const string DevPassword = "Pms!Dev2027";
-
     [Fact]
-    public async Task Login_with_valid_credentials_returns_tokens_and_roles()
+    public async Task Start_email_login_returns_202_for_a_provisioned_address()
     {
         using var client = factory.CreateClient();
 
+        using var response = await StartAsync(client, "faculty@pms.local");
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Start_email_login_returns_202_for_an_unknown_address()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await StartAsync(client, "nobody@pms.local");
+
+        // Same status and body as a provisioned address: the endpoint must not enumerate accounts.
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Verify_with_an_unknown_token_returns_401()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await VerifyAsync(client, "not-a-real-token");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("InvalidToken", await ReadCodeAsync(response));
+    }
+
+    [Fact]
+    public async Task Verify_with_a_consumed_link_returns_401()
+    {
+        using var client = factory.CreateClient();
+        var token = await RequestLinkAsync(client, "hod@pms.local");
+
+        using var first = await VerifyAsync(client, token);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        using var second = await VerifyAsync(client, token);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, second.StatusCode);
+        Assert.Equal("TokenRevoked", await ReadCodeAsync(second));
+    }
+
+    [Fact]
+    public async Task Verify_returns_tokens_and_roles()
+    {
+        using var client = factory.CreateClient();
         var login = await LoginAsync(client, "faculty@pms.local");
 
         Assert.False(string.IsNullOrWhiteSpace(login.Tokens.AccessToken));
@@ -32,33 +75,6 @@ public sealed class AuthTests(WebApplicationFactory<Program> factory)
         Assert.Equal("faculty@pms.local", login.User.Email);
         Assert.Contains("Faculty", login.User.Roles);
         Assert.Equal(login.Tokens.SessionId, login.User.SessionId);
-    }
-
-    [Fact]
-    public async Task Login_with_wrong_password_returns_401_with_a_stable_code()
-    {
-        using var client = factory.CreateClient();
-
-        using var response = await client.PostAsJsonAsync(
-            new Uri("/api/auth/login", UriKind.Relative),
-            new { email = "faculty@pms.local", password = "wrong-password" });
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        Assert.Equal("InvalidCredentials", await ReadCodeAsync(response));
-    }
-
-    [Fact]
-    public async Task Login_with_unknown_email_returns_401()
-    {
-        using var client = factory.CreateClient();
-
-        using var response = await client.PostAsJsonAsync(
-            new Uri("/api/auth/login", UriKind.Relative),
-            new { email = "nobody@pms.local", password = DevPassword });
-
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal("InvalidCredentials", await ReadCodeAsync(response));
     }
 
     [Fact]
@@ -173,12 +189,53 @@ public sealed class AuthTests(WebApplicationFactory<Program> factory)
         Assert.Equal(HttpStatusCode.Unauthorized, meResponse.StatusCode);
     }
 
-    private static async Task<LoginResponseDto> LoginAsync(HttpClient client, string email)
+    [Fact]
+    public async Task External_login_with_an_unconfigured_provider_returns_401()
     {
-        using var response = await client.PostAsJsonAsync(
-            new Uri("/api/auth/login", UriKind.Relative),
-            new { email, password = DevPassword });
+        using var client = factory.CreateClient();
 
+        using var response = await client.PostAsJsonAsync(
+            new Uri("/api/auth/external", UriKind.Relative),
+            new { provider = "google", idToken = "irrelevant" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("InvalidToken", await ReadCodeAsync(response));
+    }
+
+    private static Task<HttpResponseMessage> StartAsync(HttpClient client, string email) =>
+        client.PostAsJsonAsync(new Uri("/api/auth/email/start", UriKind.Relative), new { email });
+
+    private static Task<HttpResponseMessage> VerifyAsync(HttpClient client, string token) =>
+        client.PostAsJsonAsync(new Uri("/api/auth/email/verify", UriKind.Relative), new { token });
+
+    /// <summary>
+    /// Requests a link and reads the token back from the development email sender, which is the only
+    /// place the plaintext token exists. This mirrors what a user does by clicking the link.
+    /// </summary>
+    private async Task<string> RequestLinkAsync(HttpClient client, string email)
+    {
+        using var response = await StartAsync(client, email);
+        response.EnsureSuccessStatusCode();
+
+        var sent = factory.Emails.LastFor(email);
+
+        Assert.NotNull(sent);
+
+        var marker = "token=";
+        var index = sent.PlainTextBody.IndexOf(marker, StringComparison.Ordinal);
+
+        Assert.True(index >= 0, $"No token in the sign-in link: {sent.PlainTextBody}");
+
+        var line = sent.PlainTextBody[(index + marker.Length)..].Split('\n', '\r')[0].Trim();
+
+        return Uri.UnescapeDataString(line);
+    }
+
+    private async Task<LoginResponseDto> LoginAsync(HttpClient client, string email)
+    {
+        var token = await RequestLinkAsync(client, email);
+
+        using var response = await VerifyAsync(client, token);
         response.EnsureSuccessStatusCode();
 
         var body = await response.Content.ReadFromJsonAsync<LoginResponseDto>();

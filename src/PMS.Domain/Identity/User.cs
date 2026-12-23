@@ -3,8 +3,8 @@ using PMS.Domain.Common;
 namespace PMS.Domain.Identity;
 
 /// <summary>
-/// A person who can sign in. The password is only ever stored as a hash produced by
-/// <c>IPasswordHasher</c>; the plaintext never reaches this type.
+/// A person who can sign in. There is no password: identity is proven either by a single-use link
+/// delivered to <see cref="Email"/> or by an external OAuth/OIDC provider.
 /// </summary>
 public sealed class User : AuditableEntity
 {
@@ -15,9 +15,10 @@ public sealed class User : AuditableEntity
 
     public string DisplayName { get; set; } = string.Empty;
 
-    public string PasswordHash { get; set; } = string.Empty;
-
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Set the first time the address is proven, by link or by a verified provider claim.</summary>
+    public DateTimeOffset? EmailVerifiedAt { get; set; }
 
     public DateTimeOffset? LastLoginAt { get; set; }
 
