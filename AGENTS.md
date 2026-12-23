@@ -92,7 +92,8 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - The system console lives at `/sys` (`wwwroot/sys/index.html`) and talks to `/api/sys`. Every
   `/api/sys` action requires the Administrator role; seeding is also refused outside Development unless
   `Seed:Enabled`. Static files are served before authorisation, so the page itself is public HTML — keep
-  it free of data and let the API enforce access.
+  it free of data and let the API enforce access. Its Forms panel calls `/api/forms/*` instead, so the
+  write actions there need the Administrator role and it shows drafts a non-administrator cannot see.
 - `IUserStore` gained `ListAsync` and `DeleteAsync` for the console. Any future SQL implementation must
   provide both, or `/api/sys/users` breaks.
 - Forms follow the same provider rule as seeding: `Forms:Provider` must match the store the API reads,

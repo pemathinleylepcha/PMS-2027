@@ -113,7 +113,7 @@ build is a real gate rather than a formality.
 | `GET /forms/{id}` | Server-rendered form fields for one published template (anonymous, skeleton) |
 | `GET /scalar/v1` | Interactive API docs (development only) |
 | `GET /` | Redirects to `/scalar/v1` in development only |
-| `GET /sys` | System console — one browser page for seeding and user CRUD |
+| `GET /sys` | System console — one browser page for seeding, user CRUD and forms |
 | `GET /api/sys/status` | Environment, seeder, identity store and user count (Administrator) |
 | `POST /api/sys/seed` | Run the configured seeder (Administrator) |
 | `GET/POST/PUT/DELETE /api/sys/users` | User CRUD (Administrator) |
@@ -269,8 +269,8 @@ The view folder is `FormsView`, not `Forms`, because MVC resolves views from the
 
 ## System console
 
-Open <http://localhost:5278/sys> for a single browser page that drives seeding and user CRUD — no
-Swagger round-trips and no editing `.cs` files to change fixture data.
+Open <http://localhost:5278/sys> for a single browser page that drives seeding, user CRUD and form
+templates — no Swagger round-trips and no editing `.cs` files to change fixture data.
 
 The page is plain HTML served from `src/PMS.Api/wwwroot/sys/index.html`. It signs in with the same
 passwordless flow (request a link, paste the token from the API console), keeps the access token in
@@ -280,6 +280,13 @@ Every `/api/sys` action requires the **Administrator** role, so sign in as `admi
 additionally refused outside Development unless `Seed:Enabled` is set. The status panel warns when
 `Seed:Provider` disagrees with the store the API actually reads from, because that combination seeds
 rows nothing will read.
+
+The **Forms** panel lists templates with their status, version and field count, creates a draft from the
+schema JSON in the editor, and publishes or archives a version. Publish and archive ask for confirmation
+first, because a published template is immutable. A **Submissions** table below it shows every stored
+submission with its answers; an administrator sees all of them, not just their own. The panel calls
+`/api/forms/*`, so it needs the Administrator role for the write actions and shows drafts that a
+non-administrator would not see.
 Errors use the problem-details contract with `code` and `traceId` extensions.
 
 ## Configuration

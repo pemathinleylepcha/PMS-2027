@@ -83,6 +83,16 @@
   .hidden { display: none !important; }
   .actions { display: flex; gap: 6px; }
   .actions button { padding: 5px 10px; font-size: 12px; }
+  pre.json {
+    margin: 0; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto;
+  }
+  textarea.code {
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 12px; min-height: 150px; resize: vertical;
+  }
 </style>
 </head>
 <body>
@@ -180,6 +190,69 @@
     </table>
   </section>
 
+  <!-- Forms -->
+  <section id="formsPanel" class="hidden">
+    <h2>Forms</h2>
+
+    <div class="row">
+      <div>
+        <label for="formKey">Key</label>
+        <input id="formKey" type="text" placeholder="annual-appraisal" />
+      </div>
+      <div>
+        <label for="formTitle">Title</label>
+        <input id="formTitle" type="text" placeholder="Annual Appraisal" />
+      </div>
+      <div>
+        <label for="formDescription">Description</label>
+        <input id="formDescription" type="text" placeholder="Optional" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label for="formSchema">Schema (JSON)</label>
+      <textarea id="formSchema" class="code" spellcheck="false"></textarea>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <div class="shrink">
+        <button id="createForm" class="primary">Create draft</button>
+      </div>
+      <div class="shrink">
+        <button id="resetSchema">Reset schema</button>
+      </div>
+      <div class="shrink">
+        <button id="refreshForms">Refresh</button>
+      </div>
+    </div>
+    <p class="hint">
+      A draft is invisible to non-administrators until it is published. Published templates are
+      immutable, so edit a draft before publishing.
+    </p>
+
+    <div class="msg" id="formMsg"></div>
+
+    <table style="margin-top:14px">
+      <thead>
+        <tr>
+          <th>Title</th><th>Key</th><th>Version</th><th>Status</th><th>Fields</th><th>Published</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="formRows"></tbody>
+    </table>
+
+    <h2 style="margin-top:22px">Submissions</h2>
+    <div class="msg" id="submissionMsg"></div>
+    <table style="margin-top:14px">
+      <thead>
+        <tr>
+          <th>Template</th><th>Version</th><th>Submitted by</th><th>Submitted at</th><th>Answers</th>
+        </tr>
+      </thead>
+      <tbody id="submissionRows"></tbody>
+    </table>
+  </section>
+
 </main>
 
 <script>
@@ -251,6 +324,7 @@
     $("statusPanel").classList.toggle("hidden", !signedIn);
     $("seedPanel").classList.toggle("hidden", !signedIn);
     $("usersPanel").classList.toggle("hidden", !signedIn);
+    $("formsPanel").classList.toggle("hidden", !signedIn);
     $("signout").classList.toggle("hidden", !signedIn);
     $("whoami").textContent = signedIn ? session.email : "not signed in";
   }
@@ -458,15 +532,210 @@
     }
   }
 
+  // ---- forms ------------------------------------------------------------
+  const DEFAULT_SCHEMA = {
+    sections: [
+      {
+        id: "employee-information",
+        title: "Employee Information",
+        fields: [
+          { name: "employeeName", type: "text", label: "Employee Name", readOnly: true },
+          { name: "performanceRating", type: "select", label: "Performance Rating", required: true, options: [1, 2, 3, 4, 5] },
+          { name: "remarks", type: "textarea", label: "Remarks", maxLength: 2000 }
+        ]
+      }
+    ]
+  };
+
+  function resetSchema() {
+    $("formSchema").value = JSON.stringify(DEFAULT_SCHEMA, null, 2);
+  }
+
+  $("resetSchema").addEventListener("click", () => resetSchema());
+  $("refreshForms").addEventListener("click", () => refreshForms());
+
+  async function loadForms() {
+    const list = await api("/api/forms/templates");
+    const rows = $("formRows");
+    rows.innerHTML = "";
+
+    if (list.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 7;
+      td.textContent = "No forms yet.";
+      tr.appendChild(td);
+      rows.appendChild(tr);
+      return;
+    }
+
+    for (const t of list) {
+      const tr = document.createElement("tr");
+
+      const title = document.createElement("td");
+      title.textContent = t.title;
+
+      const key = document.createElement("td");
+      key.textContent = t.key;
+
+      const version = document.createElement("td");
+      version.textContent = String(t.version);
+
+      const status = document.createElement("td");
+      const sp = document.createElement("span");
+      sp.className = "pill " + (t.status === "Published" ? "on" : "off");
+      sp.textContent = t.status;
+      status.appendChild(sp);
+
+      const fields = document.createElement("td");
+      fields.textContent = String(t.fieldCount);
+
+      const published = document.createElement("td");
+      published.textContent = t.publishedAt ? new Date(t.publishedAt).toLocaleString() : "—";
+
+      const actions = document.createElement("td");
+      actions.className = "actions";
+
+      if (t.status === "Draft") {
+        const publish = document.createElement("button");
+        publish.textContent = "Publish";
+        publish.addEventListener("click", () => publishForm(t));
+        actions.appendChild(publish);
+      }
+
+      if (t.status === "Published") {
+        const archive = document.createElement("button");
+        archive.className = "danger";
+        archive.textContent = "Archive";
+        archive.addEventListener("click", () => archiveForm(t));
+        actions.appendChild(archive);
+      }
+
+      tr.append(title, key, version, status, fields, published, actions);
+      rows.appendChild(tr);
+    }
+  }
+
+  async function loadSubmissions() {
+    const list = await api("/api/forms/submissions");
+    const rows = $("submissionRows");
+    rows.innerHTML = "";
+
+    if (list.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.textContent = "No submissions yet.";
+      tr.appendChild(td);
+      rows.appendChild(tr);
+      return;
+    }
+
+    for (const s of list) {
+      const tr = document.createElement("tr");
+
+      const template = document.createElement("td");
+      template.textContent = s.templateKey;
+
+      const version = document.createElement("td");
+      version.textContent = String(s.templateVersion);
+
+      const by = document.createElement("td");
+      by.textContent = s.submittedByEmail;
+
+      const at = document.createElement("td");
+      at.textContent = new Date(s.submittedAt).toLocaleString();
+
+      const data = document.createElement("td");
+      const pre = document.createElement("pre");
+      pre.className = "json";
+      pre.textContent = JSON.stringify(s.data, null, 2);
+      data.appendChild(pre);
+
+      tr.append(template, version, by, at, data);
+      rows.appendChild(tr);
+    }
+  }
+
+  $("createForm").addEventListener("click", async () => {
+    clearMsg($("formMsg"));
+
+    let schema;
+    try {
+      schema = JSON.parse($("formSchema").value);
+    } catch {
+      msg($("formMsg"), "Schema is not valid JSON.", "err");
+      return;
+    }
+
+    $("createForm").disabled = true;
+    try {
+      await api("/api/forms/templates", {
+        method: "POST",
+        body: JSON.stringify({
+          key: $("formKey").value.trim(),
+          title: $("formTitle").value.trim(),
+          description: $("formDescription").value.trim(),
+          schema
+        })
+      });
+      $("formKey").value = "";
+      $("formTitle").value = "";
+      $("formDescription").value = "";
+      msg($("formMsg"), "Draft created.", "ok");
+      await refreshForms();
+    } catch (e) {
+      msg($("formMsg"), e.message, "err");
+    } finally {
+      $("createForm").disabled = false;
+    }
+  });
+
+  async function publishForm(t) {
+    clearMsg($("formMsg"));
+    if (!confirm(`Publish ${t.title} v${t.version}? A published template cannot be edited.`)) return;
+    try {
+      await api(`/api/forms/templates/${t.id}/publish`, { method: "POST" });
+      msg($("formMsg"), "Published.", "ok");
+      await refreshForms();
+    } catch (e) {
+      msg($("formMsg"), e.message, "err");
+    }
+  }
+
+  async function archiveForm(t) {
+    clearMsg($("formMsg"));
+    if (!confirm(`Archive ${t.title} v${t.version}? It stops accepting submissions.`)) return;
+    try {
+      await api(`/api/forms/templates/${t.id}/archive`, { method: "POST" });
+      msg($("formMsg"), "Archived.", "ok");
+      await refreshForms();
+    } catch (e) {
+      msg($("formMsg"), e.message, "err");
+    }
+  }
+
+  async function refreshForms() {
+    try {
+      await loadForms();
+      await loadSubmissions();
+    } catch (e) {
+      msg($("formMsg"), e.message, "err");
+    }
+  }
+
   async function refreshAll() {
     try {
       await loadStatus();
       await loadUsers();
+      await loadForms();
+      await loadSubmissions();
     } catch (e) {
       msg($("statusMsg"), e.message, "err");
     }
   }
 
+  resetSchema();
   render();
   if (session?.accessToken) refreshAll();
 })();
