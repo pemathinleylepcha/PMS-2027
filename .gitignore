@@ -488,3 +488,11 @@ web/dist/
 web/.env.local
 web/.env.*.local
 web/*.tsbuildinfo
+
+# ---------------------------------------------------------------------------
+# PMS-2027 — source documents
+# ---------------------------------------------------------------------------
+# Word documents carry author metadata in docProps/core.xml (creator, last
+# modified by, and the original window title), which is not wanted in a public
+# repository. Keep the converted Markdown in Docs/ and the .docx local.
+*.docx

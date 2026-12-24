@@ -65,6 +65,9 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   instead of relying on that condition.
 - `python` and `python3` are broken on this machine (`0x80070003`). To read a `.docx`, unzip it and
   parse `word/document.xml` with Node.
+- `*.docx` is in `.gitignore` and the two files in `Docs/` are untracked on purpose: Word stores author
+  metadata in `docProps/core.xml`. They exist locally only, so a fresh clone has the Markdown record and
+  not the Word originals. Do not re-add them with `git add -f`.
 - The API registers JWT bearer auth unconditionally. With an empty `Jwt:SigningKey` every token is
   rejected, which is the intended deny-by-default posture. In Development an ephemeral key is minted at
   startup so login works without configuration; tokens stop validating on restart.

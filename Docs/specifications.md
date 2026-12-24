@@ -433,3 +433,8 @@ unrestricted deployment access for workers; auditable task/decision log.
 > The two platform documents describe a generic dynamic form platform; the flow chart is the concrete
 > PMS process. Treat the platform as the reusable engine and the PMS appraisal cycle as its first
 > delivered workflow.
+
+> **The two `.docx` files are local only.** `*.docx` is in `.gitignore` because Word documents carry
+> author metadata in `docProps/core.xml` (creator, last modified by, original window title) that is not
+> wanted in a public repository. A fresh clone will not contain them; the Markdown files above are the
+> tracked record.
