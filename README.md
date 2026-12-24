@@ -347,3 +347,17 @@ environment variables, `dotnet user-secrets`, or the deployment secret store —
 Phase 1 (scaffolding) is complete: buildable solution, layered projects, health checks, problem-details
 errors, correlation ids, JWT/RBAC wiring, EF Core + Redis + SendGrid composition, React shell, CI.
 See `Docs/specifications.md` §8 for the milestone plan and §11 for open decisions.
+
+## Licence
+
+**Source-available, not open source.** See [LICENSE](LICENSE).
+
+| Permitted | Not permitted |
+|---|---|
+| Viewing and reading the source | Modifying or creating derivative works |
+| Building, running and deploying it unmodified | Redistributing, sublicensing or selling it |
+| Personal, educational and internal organisational use | Merging it into another work |
+
+External contributions are not accepted — see [CONTRIBUTING.md](CONTRIBUTING.md). Security reports go
+through [SECURITY.md](SECURITY.md), not a public issue. For anything outside these terms, written
+permission from the copyright holder is required.

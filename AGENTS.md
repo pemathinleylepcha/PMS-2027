@@ -149,3 +149,6 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
 - Add a package without a central version entry.
 - Bypass server-side validation because the client already validates.
 - Mark a task `DONE` in `Docs/` without the acceptance criteria and tests passing.
+- Accept an external contribution. The repository is source-available under `LICENSE`, which forbids
+  modification and redistribution, and `CONTRIBUTING.md` says pull requests are closed without review.
+  Do not merge a fork, apply a patch from an issue, or add a contributor's code.

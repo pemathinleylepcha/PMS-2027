@@ -1,0 +1,79 @@
+PMS-2027 — Proprietary Source-Available Licence
+Copyright (c) 2026 pemathinleylepcha. All rights reserved.
+
+This licence applies to the PMS-2027 repository and everything in it: source code,
+configuration, documentation, database scripts, and assets (together, "the Software").
+
+This is not an open-source licence. It is source-available: the source may be read, and
+the Software may be used, only on the terms below.
+
+
+1. VIEWING — PERMITTED
+
+You may view, read, and study the Software, including cloning or downloading the
+repository for that purpose.
+
+
+2. USE — PERMITTED
+
+You may build, run, and deploy the Software, unmodified, for your own personal,
+educational, or internal organisational purposes, including evaluation and demonstration.
+"Internal organisational purposes" means use within a single organisation, not provision
+of the Software to third parties as a product or service.
+
+
+3. MODIFICATION — NOT PERMITTED
+
+You may not modify, adapt, translate, or create derivative works of the Software, and you
+may not merge it into, or combine it with, another work in a way that produces a modified
+version. Local configuration through the documented settings files and environment
+variables is not modification.
+
+
+4. REDISTRIBUTION — NOT PERMITTED
+
+You may not copy, publish, distribute, sublicense, sell, rent, lease, or otherwise make the
+Software available to any third party, in source or compiled form, except that you may keep
+the unmodified repository available for viewing under section 1.
+
+
+5. CONTRIBUTIONS — NOT ACCEPTED
+
+External contributions are not accepted. Do not open pull requests, push branches, or send
+patches. See CONTRIBUTING.md.
+
+
+6. NO TRADEMARK RIGHTS
+
+This licence grants no rights to the names "PMS-2027", "PMS", "SMU", "SMIMS", or any
+associated logo or mark.
+
+
+7. TERMINATION
+
+Any breach of sections 3, 4, or 5 terminates this licence immediately. On termination you
+must stop using the Software and delete all copies.
+
+
+8. NO WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE, AND NON-INFRINGEMENT.
+
+
+9. LIMITATION OF LIABILITY
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+10. GOVERNING LAW
+
+This licence is governed by the laws of India. The courts at Gangtok, Sikkim have exclusive
+jurisdiction.
+
+
+For any use outside these terms, including modification or commercial redistribution,
+written permission is required from the copyright holder.
