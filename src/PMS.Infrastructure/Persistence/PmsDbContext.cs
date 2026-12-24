@@ -24,6 +24,8 @@ public sealed class PmsDbContext(DbContextOptions<PmsDbContext> options) : DbCon
 
     public DbSet<FormSubmission> FormSubmissions => Set<FormSubmission>();
 
+    public DbSet<FormUpload> FormUploads => Set<FormUpload>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);

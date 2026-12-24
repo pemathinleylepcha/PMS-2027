@@ -11,7 +11,8 @@ public enum FormFailureReason
     Conflict = 3,
     InvalidKey = 4,
     InvalidSchema = 5,
-    InvalidSubmission = 6
+    InvalidSubmission = 6,
+    InvalidUpload = 7
 }
 
 /// <summary>
@@ -97,3 +98,22 @@ public sealed record FormSubmissionDetail(
     string SubmittedByEmail,
     string DataJson,
     DateTimeOffset SubmittedAt);
+
+/// <summary>Uploads a proof file. The stream is read once and never buffered in memory whole.</summary>
+public sealed record UploadFormFileCommand(
+    Stream Content,
+    string FileName,
+    string ContentType,
+    long Length,
+    Guid UploadedByUserId,
+    string UploadedByEmail);
+
+/// <summary>An uploaded proof file as the API reports it.</summary>
+public sealed record FormUploadDetail(
+    Guid Id,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    Guid UploadedByUserId,
+    string UploadedByEmail,
+    DateTimeOffset UploadedAt);

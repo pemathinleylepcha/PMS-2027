@@ -244,6 +244,96 @@ public sealed class FormsController(IFormService forms) : ControllerBase
         return Ok(ToResponse(result.Value));
     }
 
+    /// <summary>
+    /// Uploads a proof file and returns its id. The bytes are stored outside the web root and the id is
+    /// bound to the caller, so only the uploader can attach it to a submission.
+    /// </summary>
+    [HttpPost("uploads")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType<FormUploadResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<FormUploadResponse>> UploadAsync(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+        {
+            return Problem(
+                title: "Upload is not accepted",
+                detail: "The request must include a non-empty 'file' part.",
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "FORM_UPLOAD_INVALID"
+                });
+        }
+
+        var userId = User.GetUserId();
+        var email = User.GetEmail();
+
+        if (userId is null || string.IsNullOrWhiteSpace(email))
+        {
+            return Unauthorized();
+        }
+
+        await using var content = file.OpenReadStream();
+
+        var result = await forms.UploadAsync(
+            new UploadFormFileCommand(content, file.FileName, file.ContentType, file.Length, userId.Value, email),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded || result.Value is null)
+        {
+            return Failure(result);
+        }
+
+        return Created(new Uri($"/api/forms/uploads/{result.Value.Id}", UriKind.Relative), ToResponse(result.Value));
+    }
+
+    /// <summary>Returns upload metadata to its owner or to an administrator.</summary>
+    [HttpGet("uploads/{id:guid}")]
+    [ProducesResponseType<FormUploadResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<FormUploadResponse>> GetUploadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await forms.GetUploadAsync(id, cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded || result.Value is null)
+        {
+            return Failure(result);
+        }
+
+        if (!User.IsInRole(PmsRoles.Administrator) && result.Value.UploadedByUserId != User.GetUserId())
+        {
+            return NotFound();
+        }
+
+        return Ok(ToResponse(result.Value));
+    }
+
+    /// <summary>Streams an uploaded file to its owner or to an administrator.</summary>
+    [HttpGet("uploads/{id:guid}/content")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DownloadUploadAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await forms.OpenUploadAsync(id, cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded || result.Value is null)
+        {
+            return Failure(result);
+        }
+
+        if (!User.IsInRole(PmsRoles.Administrator) && result.Value.Detail.UploadedByUserId != User.GetUserId())
+        {
+            await result.Value.Content.DisposeAsync().ConfigureAwait(false);
+
+            return NotFound();
+        }
+
+        return File(result.Value.Content, result.Value.Detail.ContentType, result.Value.Detail.FileName);
+    }
+
     private ObjectResult Failure<T>(FormResult<T> result)
         where T : class
     {
@@ -256,6 +346,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             FormFailureReason.InvalidKey => (StatusCodes.Status400BadRequest, "FORM_KEY_INVALID", "Form key is not valid"),
             FormFailureReason.InvalidSchema => (StatusCodes.Status400BadRequest, "FORM_SCHEMA_INVALID", "Form schema is not valid"),
             FormFailureReason.InvalidSubmission => (StatusCodes.Status400BadRequest, "VALIDATION_FAILED", "Request validation failed"),
+            FormFailureReason.InvalidUpload => (StatusCodes.Status400BadRequest, "FORM_UPLOAD_INVALID", "Upload is not accepted"),
             _ => (StatusCodes.Status400BadRequest, "FORM_REQUEST_INVALID", "Form request is not valid")
         };
 
@@ -305,8 +396,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             template.CreatedAt,
             template.ModifiedAt);
 
-    private static FormSubmissionResponse ToResponse(FormSubmissionDetail submission) =>
-        new(
+    private static FormSubmissionResponse ToResponse(FormSubmissionDetail submission) =>        new(
             submission.Id,
             submission.TemplateId,
             submission.TemplateKey,
@@ -315,4 +405,14 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             submission.SubmittedByEmail,
             JsonSerializer.Deserialize<JsonElement>(submission.DataJson),
             submission.SubmittedAt);
+
+    private static FormUploadResponse ToResponse(FormUploadDetail upload) =>
+        new(
+            upload.Id,
+            upload.FileName,
+            upload.ContentType,
+            upload.SizeBytes,
+            upload.UploadedByUserId,
+            upload.UploadedByEmail,
+            upload.UploadedAt);
 }

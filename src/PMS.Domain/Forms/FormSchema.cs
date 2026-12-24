@@ -268,6 +268,13 @@ public sealed class FormSchema
             return null;
         }
 
+        var proofModes = ReadProofModes(element, path, type, errors);
+
+        if (proofModes is null)
+        {
+            return null;
+        }
+
         return new FormField(
             name,
             type,
@@ -275,7 +282,67 @@ public sealed class FormSchema
             ReadBool(element, "required"),
             ReadBool(element, "readOnly"),
             maxLength,
-            options);
+            options)
+        {
+            ProofModes = proofModes
+        };
+    }
+
+    /// <summary>
+    /// Reads the accepted proof kinds. A proof field with no <c>proofModes</c> accepts both, which keeps
+    /// a hand-written schema working; any other type must not declare them at all.
+    /// </summary>
+    private static List<string>? ReadProofModes(
+        JsonElement element,
+        string path,
+        FormFieldType type,
+        List<string> errors)
+    {
+        if (type != FormFieldType.Proof)
+        {
+            if (element.TryGetProperty("proofModes", out _))
+            {
+                errors.Add($"{path}.proofModes is only valid on a proof field.");
+                return null;
+            }
+
+            return [];
+        }
+
+        if (!element.TryGetProperty("proofModes", out var modesElement))
+        {
+            return [.. FormProofKinds.All];
+        }
+
+        if (modesElement.ValueKind != JsonValueKind.Array || modesElement.GetArrayLength() == 0)
+        {
+            errors.Add($"{path}.proofModes must be a non-empty array of: {string.Join(", ", FormProofKinds.All)}.");
+            return null;
+        }
+
+        var modes = new List<string>();
+
+        foreach (var mode in modesElement.EnumerateArray())
+        {
+            var text = mode.ValueKind == JsonValueKind.String ? mode.GetString() : null;
+
+            if (!FormProofKinds.IsKnown(text))
+            {
+                errors.Add($"{path}.proofModes must contain only: {string.Join(", ", FormProofKinds.All)}.");
+                return null;
+            }
+
+            var canonical = string.Equals(text, FormProofKinds.Upload, StringComparison.OrdinalIgnoreCase)
+                ? FormProofKinds.Upload
+                : FormProofKinds.Link;
+
+            if (!modes.Contains(canonical, StringComparer.Ordinal))
+            {
+                modes.Add(canonical);
+            }
+        }
+
+        return modes;
     }
 
     private static List<string>? ReadOptions(
@@ -375,6 +442,9 @@ public sealed class FormSchema
             case FormFieldType.Select:
                 ValidateSelect(field, value, errors);
                 break;
+            case FormFieldType.Proof:
+                ValidateProof(field, value, errors);
+                break;
             default:
                 AddError(errors, field.Name, "This field type is not supported.");
                 break;
@@ -403,6 +473,27 @@ public sealed class FormSchema
         if (field.Type == FormFieldType.Email && !text.Contains('@', StringComparison.Ordinal))
         {
             AddError(errors, field.Name, "This field must be an email address.");
+        }
+    }
+
+    private static void ValidateProof(
+        FormField field,
+        JsonElement value,
+        IDictionary<string, List<string>> errors)
+    {
+        if (!FormProof.TryRead(value, out var proof, out var error))
+        {
+            AddError(errors, field.Name, error ?? "This field must be a proof.");
+            return;
+        }
+
+        if (field.ProofModes.Count > 0
+            && !field.ProofModes.Contains(proof.Kind, StringComparer.OrdinalIgnoreCase))
+        {
+            AddError(
+                errors,
+                field.Name,
+                $"This field accepts only: {string.Join(", ", field.ProofModes)}.");
         }
     }
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using PMS.Application.Common.Abstractions;
 using PMS.Application.Forms.Abstractions;
 using PMS.Domain.Forms;
@@ -8,6 +9,9 @@ namespace PMS.Application.Forms;
 public sealed class FormService(
     IFormTemplateStore templates,
     IFormSubmissionStore submissions,
+    IFormUploadStore uploads,
+    IFormFileStorage files,
+    IOptions<FormStoreOptions> options,
     IClock clock) : IFormService
 {
     public async Task<IReadOnlyList<FormTemplateSummary>> ListTemplatesAsync(
@@ -214,6 +218,14 @@ public sealed class FormService(
                 errors);
         }
 
+        if (await CheckUploadOwnershipAsync(parsed.Schema, command, cancellationToken).ConfigureAwait(false) is { } uploadErrors)
+        {
+            return new FormResult<FormSubmissionDetail>(
+                FormFailureReason.InvalidSubmission,
+                "One or more answers are not valid for this form.",
+                uploadErrors);
+        }
+
         var submission = new FormSubmission
         {
             TemplateId = template.Id,
@@ -249,6 +261,143 @@ public sealed class FormService(
             ? new FormResult<FormSubmissionDetail>(FormFailureReason.NotFound, "No submission with that id exists.")
             : new FormResult<FormSubmissionDetail>(ToDetail(submission));
     }
+
+    public async Task<FormResult<FormUploadDetail>> UploadAsync(
+        UploadFormFileCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var settings = options.Value;
+        var contentType = command.ContentType?.Trim() ?? string.Empty;
+
+        if (command.Length <= 0)
+        {
+            return InvalidUpload("The uploaded file is empty.");
+        }
+
+        if (command.Length > settings.MaxUploadBytes)
+        {
+            return InvalidUpload($"The uploaded file is larger than {settings.MaxUploadBytes} bytes.");
+        }
+
+        if (!settings.AllowedContentTypes.Contains(contentType, StringComparer.OrdinalIgnoreCase))
+        {
+            return InvalidUpload(
+                $"The content type '{contentType}' is not accepted. Allowed: {string.Join(", ", settings.AllowedContentTypes)}.");
+        }
+
+        var fileName = Path.GetFileName(command.FileName?.Trim() ?? string.Empty);
+
+        if (string.IsNullOrWhiteSpace(fileName) || fileName.Length > FormProof.MaxFileNameLength)
+        {
+            return InvalidUpload($"A file name of 1 to {FormProof.MaxFileNameLength} characters is required.");
+        }
+
+        var upload = new FormUpload
+        {
+            FileName = fileName,
+            ContentType = contentType,
+            SizeBytes = command.Length,
+            StoredName = $"{Guid.CreateVersion7():N}{ExtensionFor(contentType)}",
+            UploadedByUserId = command.UploadedByUserId,
+            UploadedByEmail = command.UploadedByEmail,
+            UploadedAt = clock.UtcNow
+        };
+
+        await files.SaveAsync(command.Content, upload.StoredName, cancellationToken).ConfigureAwait(false);
+        await uploads.AddAsync(upload, cancellationToken).ConfigureAwait(false);
+
+        return new FormResult<FormUploadDetail>(ToDetail(upload));
+    }
+
+    public async Task<FormResult<FormUploadDetail>> GetUploadAsync(Guid uploadId, CancellationToken cancellationToken)
+    {
+        var upload = await uploads.FindByIdAsync(uploadId, cancellationToken).ConfigureAwait(false);
+
+        return upload is null
+            ? new FormResult<FormUploadDetail>(FormFailureReason.NotFound, "No upload with that id exists.")
+            : new FormResult<FormUploadDetail>(ToDetail(upload));
+    }
+
+    public async Task<FormResult<FormUploadContent>> OpenUploadAsync(Guid uploadId, CancellationToken cancellationToken)
+    {
+        var upload = await uploads.FindByIdAsync(uploadId, cancellationToken).ConfigureAwait(false);
+
+        if (upload is null)
+        {
+            return new FormResult<FormUploadContent>(FormFailureReason.NotFound, "No upload with that id exists.");
+        }
+
+        var content = await files.OpenReadAsync(upload.StoredName, cancellationToken).ConfigureAwait(false);
+
+        return content is null
+            ? new FormResult<FormUploadContent>(FormFailureReason.NotFound, "The uploaded file is no longer stored.")
+            : new FormResult<FormUploadContent>(new FormUploadContent(ToDetail(upload), content));
+    }
+
+    /// <summary>
+    /// A proof answer may only reference an upload the submitter owns. Without this check a client could
+    /// cite another user's file id and attach it to its own submission.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string[]>?> CheckUploadOwnershipAsync(
+        FormSchema schema,
+        SubmitFormCommand command,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<string, string[]>? errors = null;
+
+        foreach (var field in schema.Fields)
+        {
+            if (field.Type != FormFieldType.Proof
+                || !command.Data.TryGetValue(field.Name, out var value)
+                || !FormProof.TryRead(value, out var proof, out _)
+                || !proof.IsUpload
+                || proof.FileId is not { } fileId)
+            {
+                continue;
+            }
+
+            var upload = await uploads.FindByIdAsync(fileId, cancellationToken).ConfigureAwait(false);
+
+            if (upload is not null && upload.UploadedByUserId == command.SubmittedByUserId)
+            {
+                continue;
+            }
+
+            errors ??= new Dictionary<string, string[]>(StringComparer.Ordinal);
+            errors[field.Name] = ["The uploaded file is not available to this user."];
+        }
+
+        return errors;
+    }
+
+    private static FormResult<FormUploadDetail> InvalidUpload(string message) =>
+        new(
+            FormFailureReason.InvalidUpload,
+            message,
+            new Dictionary<string, string[]>(StringComparer.Ordinal) { ["file"] = [message] });
+
+    private static string ExtensionFor(string contentType) =>
+        contentType.ToLowerInvariant() switch
+        {
+            "application/pdf" => ".pdf",
+            "image/png" => ".png",
+            "image/jpeg" => ".jpg",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => ".docx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => ".xlsx",
+            _ => ".bin"
+        };
+
+    private static FormUploadDetail ToDetail(FormUpload upload) =>
+        new(
+            upload.Id,
+            upload.FileName,
+            upload.ContentType,
+            upload.SizeBytes,
+            upload.UploadedByUserId,
+            upload.UploadedByEmail,
+            upload.UploadedAt);
 
     private static string SerializeAnswers(IReadOnlyDictionary<string, System.Text.Json.JsonElement> data) =>
         System.Text.Json.JsonSerializer.Serialize(

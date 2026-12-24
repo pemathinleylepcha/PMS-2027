@@ -5,7 +5,8 @@ public sealed record FormSection(string Id, string Title, IReadOnlyList<FormFiel
 
 /// <summary>
 /// One answerable field. <see cref="ReadOnly"/> marks a value the server supplies, so a client that
-/// posts it is rejected rather than trusted.
+/// posts it is rejected rather than trusted. <see cref="ProofModes"/> lists the accepted
+/// <see cref="FormProofKinds"/> for a proof field and is empty for every other type.
 /// </summary>
 public sealed record FormField(
     string Name,
@@ -14,7 +15,10 @@ public sealed record FormField(
     bool Required,
     bool ReadOnly,
     int? MaxLength,
-    IReadOnlyList<string> Options);
+    IReadOnlyList<string> Options)
+{
+    public IReadOnlyList<string> ProofModes { get; init; } = [];
+}
 
 /// <summary>
 /// Outcome of parsing a template configuration. Either a schema or the list of problems that stopped

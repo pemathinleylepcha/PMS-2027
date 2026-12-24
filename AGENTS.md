@@ -107,6 +107,13 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   uninterpretable.
 - SQLite cannot translate `ORDER BY` on `DateTimeOffset`, so `EfFormSubmissionStore` orders newest
   first in memory after materialising. Keep provider-specific ordering out of the query.
+- A proof answer is one object with a `kind` of `upload` or `link`, and `proofModes` on the field limits
+  the accepted kinds. The domain checks the shape; only `FormService` can check that an upload belongs
+  to the submitter, so that check lives in `CheckUploadOwnershipAsync`. Dropping it lets a client cite
+  another user's file id.
+- Uploads are written by `LocalFormFileStorage` under `Forms:UploadDirectory` with a server-generated
+  name, and it throws on any stored name containing a separator or `..`. Never pass a client file name
+  to it. The bytes must stay outside `wwwroot`.
 - The API registers `AddControllersWithViews()`, not `AddControllers()`, so Razor views compile into
   the assembly. `FormsViewController` renders `Views/FormsView/*.cshtml`: MVC resolves views from the
   controller name, so the folder must match it. A mismatch surfaces as a 500 "view was not found",

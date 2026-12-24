@@ -12,7 +12,8 @@ public enum FormFieldType
     Select = 3,
     Checkbox = 4,
     Date = 5,
-    Email = 6
+    Email = 6,
+    Proof = 7
 }
 
 /// <summary>JSON names for <see cref="FormFieldType"/> and the parser used by the schema validator.</summary>
@@ -27,21 +28,29 @@ public static class FormFieldTypes
         "select",
         "checkbox",
         "date",
-        "email"
+        "email",
+        "proof"
     ];
 
-    /// <summary>Parses a type name case-insensitively. Numeric strings are not accepted.</summary>
+    /// <summary>
+    /// Parses a type name case-insensitively. Numeric strings are not accepted. The aliases
+    /// (<c>input-text</c>, <c>input-number</c>, <c>remark</c>) exist so a template can use the component
+    /// vocabulary without a second mapping table; <see cref="All"/> publishes the canonical names only.
+    /// </summary>
     public static bool TryParse(string? value, out FormFieldType type)
     {
         switch (value?.ToUpperInvariant())
         {
             case "TEXT":
+            case "INPUT-TEXT":
                 type = FormFieldType.Text;
                 return true;
             case "TEXTAREA":
+            case "REMARK":
                 type = FormFieldType.TextArea;
                 return true;
             case "NUMBER":
+            case "INPUT-NUMBER":
                 type = FormFieldType.Number;
                 return true;
             case "SELECT":
@@ -55,6 +64,9 @@ public static class FormFieldTypes
                 return true;
             case "EMAIL":
                 type = FormFieldType.Email;
+                return true;
+            case "PROOF":
+                type = FormFieldType.Proof;
                 return true;
             default:
                 type = default;

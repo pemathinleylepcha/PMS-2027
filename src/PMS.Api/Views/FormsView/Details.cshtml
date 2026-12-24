@@ -53,6 +53,23 @@
                         case FormFieldType.Checkbox:
                             <input type="checkbox" id="@field.Name" name="@field.Name" disabled="@field.ReadOnly" />
                             break;
+                        case FormFieldType.Number:
+                            @* step="any" so a decimal total is accepted, not just a whole number. *@
+                            <input type="number" step="any" id="@field.Name" name="@field.Name" disabled="@field.ReadOnly" />
+                            break;
+                        case FormFieldType.Proof:
+                            @* Either a link or a file, never both: the answer is one object with a kind. *@
+                            <span id="@field.Name">
+                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
+                                {
+                                    <input type="url" name="@(field.Name)_url" placeholder="https://reference" disabled="@field.ReadOnly" />
+                                }
+                                @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
+                                {
+                                    <input type="file" name="@(field.Name)_file" disabled="@field.ReadOnly" />
+                                }
+                            </span>
+                            break;
                         default:
                             <input type="@InputType(field.Type)" id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly" />
                             break;

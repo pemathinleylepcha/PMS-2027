@@ -58,3 +58,13 @@ public sealed record FormSubmissionResponse(
 
 /// <summary>The field types a template may use, so the client registry cannot drift from the server.</summary>
 public sealed record FormFieldTypesResponse(IReadOnlyList<string> Types);
+
+/// <summary>An uploaded proof file. Reference it from a proof answer by its id.</summary>
+public sealed record FormUploadResponse(
+    Guid Id,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    Guid UploadedByUserId,
+    string UploadedByEmail,
+    DateTimeOffset UploadedAt);

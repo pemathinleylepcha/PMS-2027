@@ -536,12 +536,13 @@
   const DEFAULT_SCHEMA = {
     sections: [
       {
-        id: "employee-information",
-        title: "Employee Information",
+        id: "section-one",
+        title: "Section One",
         fields: [
-          { name: "employeeName", type: "text", label: "Employee Name", readOnly: true },
-          { name: "performanceRating", type: "select", label: "Performance Rating", required: true, options: [1, 2, 3, 4, 5] },
-          { name: "remarks", type: "textarea", label: "Remarks", maxLength: 2000 }
+          { name: "questionOne", type: "input-text", label: "Question one", required: true },
+          { name: "score", type: "input-number", label: "Score" },
+          { name: "evidence", type: "proof", label: "Evidence", proofModes: ["upload", "link"] },
+          { name: "remark", type: "remark", label: "Remark", maxLength: 2000 }
         ]
       }
     ]
@@ -647,14 +648,52 @@
       at.textContent = new Date(s.submittedAt).toLocaleString();
 
       const data = document.createElement("td");
-      const pre = document.createElement("pre");
-      pre.className = "json";
-      pre.textContent = JSON.stringify(s.data, null, 2);
-      data.appendChild(pre);
+      const list = document.createElement("div");
+
+      for (const [name, value] of Object.entries(s.data)) {
+        const line = document.createElement("div");
+        const key = document.createElement("span");
+        key.className = "pill";
+        key.textContent = name;
+        line.appendChild(key);
+        line.appendChild(formatAnswer(value));
+        list.appendChild(line);
+      }
+
+      data.appendChild(list);
 
       tr.append(template, version, by, at, data);
       rows.appendChild(tr);
     }
+  }
+
+  // A proof answer is an object with a kind, so render it as a link or a file name rather than raw
+  // JSON. Everything else is shown as text.
+  function formatAnswer(value) {
+    const span = document.createElement("span");
+
+    if (value && typeof value === "object" && !Array.isArray(value) && value.kind) {
+      if (value.kind === "link" && typeof value.url === "string") {
+        const a = document.createElement("a");
+        a.href = value.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = value.url;
+        span.appendChild(a);
+        return span;
+      }
+
+      span.textContent = value.fileName
+        ? `file: ${value.fileName}`
+        : `file: ${value.fileId}`;
+      return span;
+    }
+
+    span.textContent = value === null || value === undefined
+      ? "—"
+      : (typeof value === "object" ? JSON.stringify(value) : String(value));
+
+    return span;
   }
 
   $("createForm").addEventListener("click", async () => {

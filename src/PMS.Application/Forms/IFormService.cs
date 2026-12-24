@@ -27,4 +27,14 @@ public interface IFormService
     Task<IReadOnlyList<FormSubmissionDetail>> ListSubmissionsAsync(Guid? submittedByUserId, CancellationToken cancellationToken);
 
     Task<FormResult<FormSubmissionDetail>> GetSubmissionAsync(Guid submissionId, CancellationToken cancellationToken);
+
+    Task<FormResult<FormUploadDetail>> UploadAsync(UploadFormFileCommand command, CancellationToken cancellationToken);
+
+    Task<FormResult<FormUploadDetail>> GetUploadAsync(Guid uploadId, CancellationToken cancellationToken);
+
+    /// <summary>Opens an uploaded file for reading, for its owner or an administrator.</summary>
+    Task<FormResult<FormUploadContent>> OpenUploadAsync(Guid uploadId, CancellationToken cancellationToken);
 }
+
+/// <summary>An uploaded file's bytes together with the metadata needed to serve them.</summary>
+public sealed record FormUploadContent(FormUploadDetail Detail, Stream Content);

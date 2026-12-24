@@ -81,12 +81,17 @@ public static class DependencyInjection
         {
             services.AddScoped<IFormTemplateStore, EfFormTemplateStore>();
             services.AddScoped<IFormSubmissionStore, EfFormSubmissionStore>();
+            services.AddScoped<IFormUploadStore, EfFormUploadStore>();
         }
         else
         {
             services.AddSingleton<IFormTemplateStore, InMemoryFormTemplateStore>();
             services.AddSingleton<IFormSubmissionStore, InMemoryFormSubmissionStore>();
+            services.AddSingleton<IFormUploadStore, InMemoryFormUploadStore>();
         }
+
+        // Upload bytes always land on disk, whatever the metadata store is.
+        services.AddSingleton<IFormFileStorage, LocalFormFileStorage>();
     }
 
     private static void AddSeeding(IServiceCollection services, IConfiguration configuration)

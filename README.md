@@ -109,6 +109,9 @@ build is a real gate rather than a formality.
 | `POST /api/forms/templates/{id}/submissions` | Submit answers to a published template |
 | `GET /api/forms/submissions` | Caller's submissions, or all of them for an Administrator |
 | `GET /api/forms/submissions/{id}` | One submission, for its owner or an Administrator |
+| `POST /api/forms/uploads` | Upload a proof file (multipart `file`), returns its id |
+| `GET /api/forms/uploads/{id}` | Upload metadata, for its owner or an Administrator |
+| `GET /api/forms/uploads/{id}/content` | Upload bytes, for its owner or an Administrator |
 | `GET /forms` | Server-rendered list of published forms (anonymous, skeleton) |
 | `GET /forms/{id}` | Server-rendered form fields for one published template (anonymous, skeleton) |
 | `GET /scalar/v1` | Interactive API docs (development only) |
@@ -232,9 +235,36 @@ against the published schema, so a hidden or read-only field is never trusted fr
 }
 ```
 
-Supported types: `text`, `textarea`, `number`, `select`, `checkbox`, `date`, `email`
+Supported types: `text`, `textarea`, `number`, `select`, `checkbox`, `date`, `email`, `proof`
 (`GET /api/forms/field-types`). Unknown types, duplicate field names, a select without options and
 malformed JSON are rejected with `FORM_SCHEMA_INVALID` and per-node errors.
+
+A template may also use the component aliases `input-text`, `input-number` and `remark`, which map to
+`text`, `number` and `textarea`. `FormFieldTypes.All` publishes the canonical names only.
+
+`number` accepts decimals, not just whole numbers: totals are floating point because averages, medians
+and modes are computed from them. A submission carrying `3.75` is stored as `3.75`.
+
+`proof` answers with one object whose `kind` is `upload` or `link`, and `proofModes` on the field limits
+which kinds it accepts (both when omitted):
+
+```json
+{ "name": "evidence", "type": "proof", "label": "Evidence", "proofModes": ["upload", "link"] }
+```
+
+```json
+{ "kind": "link", "url": "https://example.org/reference" }
+{ "kind": "upload", "fileId": "<id from POST /api/forms/uploads>", "fileName": "evidence.pdf" }
+```
+
+A link must be an absolute `http`/`https` URL with no embedded credentials, so a `javascript:` value
+cannot reach a rendered page. An upload id is bound to the user who created it: a submission that cites
+someone else's file is rejected with `VALIDATION_FAILED`, and reading that file returns 404.
+
+Uploads are stored outside the web root under `Forms:UploadDirectory` (default
+`<app>/uploads`) with a server-generated name, so the client's file name never becomes a path. The
+content type must be in `Forms:AllowedContentTypes` (PDF, PNG, JPEG, DOCX, XLSX by default) and the file
+must be at most `Forms:MaxUploadBytes` (10 MB by default); anything else is `FORM_UPLOAD_INVALID`.
 
 Lifecycle: `Draft` → `Published` → `Archived`. Only a draft can be edited; publishing freezes the
 schema so a submission always refers to a configuration that cannot change underneath it. A
@@ -244,8 +274,10 @@ submission copies the template key and version, so a later template change canno
 
 | Provider | Store | Use when |
 |---|---|---|
-| `InMemory` (default) | `InMemoryFormTemplateStore`, `InMemoryFormSubmissionStore` | Local run with no database |
-| `Sql` | `EfFormTemplateStore`, `EfFormSubmissionStore` on `PmsDbContext` | SQL Server |
+| `InMemory` (default) | `InMemoryFormTemplateStore`, `InMemoryFormSubmissionStore`, `InMemoryFormUploadStore` | Local run with no database |
+| `Sql` | `EfFormTemplateStore`, `EfFormSubmissionStore`, `EfFormUploadStore` on `PmsDbContext` | SQL Server |
+
+Upload bytes always go to disk through `LocalFormFileStorage`, whatever the metadata store is.
 
 ```bash
 dotnet run --project src/PMS.Api --Forms:Provider=Sql --Seed:Provider=Sql --Seed:EnsureSchema=true

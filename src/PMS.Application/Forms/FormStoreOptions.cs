@@ -10,6 +10,22 @@ public sealed class FormStoreOptions
     public const string SectionName = "Forms";
 
     public string Provider { get; set; } = FormStoreProviders.InMemory;
+
+    /// <summary>Where uploaded proof files are written. Must not be inside wwwroot.</summary>
+    public string UploadDirectory { get; set; } = string.Empty;
+
+    /// <summary>Largest accepted upload, in bytes. Defaults to 10 MB.</summary>
+    public long MaxUploadBytes { get; set; } = 10 * 1024 * 1024;
+
+    /// <summary>Content types an upload may declare. Anything else is refused.</summary>
+    public IList<string> AllowedContentTypes { get; set; } =
+    [
+        "application/pdf",
+        "image/png",
+        "image/jpeg",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    ];
 }
 
 /// <summary>The recognised <see cref="FormStoreOptions.Provider"/> values.</summary>
