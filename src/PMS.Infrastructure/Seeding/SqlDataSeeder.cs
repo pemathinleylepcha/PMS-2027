@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PMS.Application.Common.Abstractions;
+using PMS.Application.Forms;
 using PMS.Application.Seeding;
 using PMS.Domain.Identity;
 using PMS.Infrastructure.Persistence;
@@ -10,7 +11,7 @@ namespace PMS.Infrastructure.Seeding;
 /// Seeds the relational store through <see cref="PmsDbContext"/>. Existing rows are read in one query
 /// and skipped by normalised email, so a second run inserts nothing.
 /// </summary>
-public sealed class SqlDataSeeder(PmsDbContext db, IClock clock) : IDataSeeder
+public sealed class SqlDataSeeder(PmsDbContext db, IFormService forms, IClock clock) : IDataSeeder
 {
     public async Task<SeedResult> SeedAsync(CancellationToken cancellationToken)
     {
@@ -56,6 +57,10 @@ public sealed class SqlDataSeeder(PmsDbContext db, IClock clock) : IDataSeeder
             await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        return new SeedResult(created, skipped);
+        var (formsCreated, formsSkipped) = await FormSeedRunner
+            .SeedAsync(forms, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new SeedResult(created, skipped, formsCreated, formsSkipped);
     }
 }

@@ -1,7 +1,10 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using PMS.Application.Common;
+using PMS.Application.Forms;
 using PMS.Application.Seeding;
+using PMS.Infrastructure.Forms;
 using PMS.Infrastructure.Identity;
 using PMS.Infrastructure.Persistence;
 using PMS.Infrastructure.Seeding;
@@ -14,11 +17,30 @@ namespace PMS.IntegrationTests;
 /// </summary>
 public sealed class SeederTests
 {
+    /// <summary>
+    /// A form service over the in-memory stores, so the seeder's form step runs without a database.
+    /// </summary>
+    private static FormService CreateFormService()
+    {
+        var options = Options.Create(new FormStoreOptions
+        {
+            UploadDirectory = Path.Combine(Path.GetTempPath(), "pms-seeder-tests", Guid.NewGuid().ToString("N"))
+        });
+
+        return new FormService(
+            new InMemoryFormTemplateStore(),
+            new InMemoryFormSubmissionStore(),
+            new InMemoryFormUploadStore(),
+            new LocalFormFileStorage(options),
+            options,
+            new SystemClock());
+    }
+
     [Fact]
     public async Task In_memory_seeder_creates_one_account_per_role()
     {
         var users = new InMemoryUserStore();
-        var seeder = new InMemoryDataSeeder(users, new SystemClock());
+        var seeder = new InMemoryDataSeeder(users, CreateFormService(), new SystemClock());
 
         var result = await seeder.SeedAsync(CancellationToken.None);
 
@@ -42,7 +64,7 @@ public sealed class SeederTests
     public async Task In_memory_seeder_is_idempotent()
     {
         var users = new InMemoryUserStore();
-        var seeder = new InMemoryDataSeeder(users, new SystemClock());
+        var seeder = new InMemoryDataSeeder(users, CreateFormService(), new SystemClock());
 
         await seeder.SeedAsync(CancellationToken.None);
         var second = await seeder.SeedAsync(CancellationToken.None);
@@ -50,6 +72,42 @@ public sealed class SeederTests
         Assert.Equal(0, second.UsersCreated);
         Assert.Equal(SeedData.Users.Count, second.UsersSkipped);
         Assert.False(second.ChangedAnything);
+    }
+
+    [Fact]
+    public async Task In_memory_seeder_creates_the_master_form_and_ten_variants()
+    {
+        var forms = CreateFormService();
+        var seeder = new InMemoryDataSeeder(new InMemoryUserStore(), forms, new SystemClock());
+
+        var result = await seeder.SeedAsync(CancellationToken.None);
+
+        Assert.Equal(SeedForms.All.Count, result.FormsCreated);
+        Assert.Equal(10, result.FormsCreated);
+        Assert.Equal(0, result.FormsSkipped);
+
+        var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
+
+        Assert.Equal(10, templates.Count);
+        Assert.All(templates, template => Assert.Equal("Published", template.Status));
+        Assert.Contains(templates, template => template.Key == "appraisal-teaching-only");
+    }
+
+    [Fact]
+    public async Task In_memory_seeder_does_not_duplicate_forms_on_a_second_run()
+    {
+        var forms = CreateFormService();
+        var seeder = new InMemoryDataSeeder(new InMemoryUserStore(), forms, new SystemClock());
+
+        await seeder.SeedAsync(CancellationToken.None);
+        var second = await seeder.SeedAsync(CancellationToken.None);
+
+        Assert.Equal(0, second.FormsCreated);
+        Assert.Equal(10, second.FormsSkipped);
+
+        var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
+
+        Assert.Equal(10, templates.Count);
     }
 
     [Fact]
@@ -122,7 +180,7 @@ public sealed class SeederTests
         {
             _connection = connection;
             Db = db;
-            Seeder = new SqlDataSeeder(db, new SystemClock());
+            Seeder = new SqlDataSeeder(db, CreateFormService(), new SystemClock());
         }
 
         public PmsDbContext Db { get; }

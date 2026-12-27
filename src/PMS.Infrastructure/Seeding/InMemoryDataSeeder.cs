@@ -1,4 +1,5 @@
 using PMS.Application.Common.Abstractions;
+using PMS.Application.Forms;
 using PMS.Application.Identity.Abstractions;
 using PMS.Application.Seeding;
 using PMS.Domain.Identity;
@@ -9,7 +10,7 @@ namespace PMS.Infrastructure.Seeding;
 /// Seeds the in-memory stores. Used while the application runs on the placeholder stores, and by
 /// integration tests, which never touch a database.
 /// </summary>
-public sealed class InMemoryDataSeeder(IUserStore users, IClock clock) : IDataSeeder
+public sealed class InMemoryDataSeeder(IUserStore users, IFormService forms, IClock clock) : IDataSeeder
 {
     public async Task<SeedResult> SeedAsync(CancellationToken cancellationToken)
     {
@@ -44,6 +45,10 @@ public sealed class InMemoryDataSeeder(IUserStore users, IClock clock) : IDataSe
             created++;
         }
 
-        return new SeedResult(created, skipped);
+        var (formsCreated, formsSkipped) = await FormSeedRunner
+            .SeedAsync(forms, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new SeedResult(created, skipped, formsCreated, formsSkipped);
     }
 }

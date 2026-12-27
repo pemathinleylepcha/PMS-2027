@@ -166,6 +166,8 @@ public sealed class FormSchema
             errors.Add($"A form cannot have more than {MaxFields} fields.");
         }
 
+        ValidateWeightages(sections, errors);
+
         // Read the due date before deciding, so an invalid value fails the parse instead of being
         // added to a list that has already been checked.
         var dueDate = ReadDueDate(root, errors);
@@ -173,6 +175,33 @@ public sealed class FormSchema
         return errors.Count > 0
             ? FormSchemaParseResult.Failure(errors)
             : FormSchemaParseResult.Success(new FormSchema(sections, dueDate));
+    }
+
+    /// <summary>
+    /// A marked form must weight every section and the weights must total 100, otherwise a score out of
+    /// 100 is meaningless. A form with no weightage at all is unmarked and passes.
+    /// </summary>
+    private static void ValidateWeightages(List<FormSection> sections, List<string> errors)
+    {
+        var weighted = sections.Count(section => section.Weightage is not null);
+
+        if (weighted == 0)
+        {
+            return;
+        }
+
+        if (weighted != sections.Count)
+        {
+            errors.Add("Every section must declare a weightage when any section does.");
+            return;
+        }
+
+        var total = sections.Sum(section => section.Weightage ?? 0);
+
+        if (total != 100)
+        {
+            errors.Add($"Section weightages must total 100, but they total {total}.");
+        }
     }
 
     /// <summary>

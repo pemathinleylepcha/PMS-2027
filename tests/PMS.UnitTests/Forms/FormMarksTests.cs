@@ -26,7 +26,7 @@ public sealed class FormMarksTests
             {
               "id": "communication",
               "title": "Communication Skills",
-              "weightage": 30,
+              "weightage": 60,
               "fields": [
                 { "name": "communication", "type": "number", "label": "Communication", "maxMarks": 15 }
               ]
@@ -50,7 +50,7 @@ public sealed class FormMarksTests
 
         Assert.Equal(40, schema.Sections[0].Weightage);
         Assert.Equal(40m, schema.Sections[0].TotalMarks);
-        Assert.Equal(30, schema.Sections[1].Weightage);
+        Assert.Equal(60, schema.Sections[1].Weightage);
         Assert.Equal(15m, schema.Sections[1].TotalMarks);
 
         Assert.Equal(20m, schema.FindField("coreTech")!.MaxMarks);
