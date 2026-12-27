@@ -10,6 +10,8 @@ and workflow platform. Requirements are in `Docs/`; `Docs/specifications.md` is 
 
 ## Commands
 
+Full runbook with verified results: `Docs/RUNNING.md`.
+
 ```bash
 dotnet build PMS.sln                 # must stay at 0 warnings, 0 errors
 dotnet test PMS.sln                  # unit + integration
@@ -123,9 +125,24 @@ pulled in transitively by the JWT packages has a known high-severity advisory an
   not a 404.
 - Razor reads `@section` as a directive, so a loop variable named `section` fails the build with
   `RZ2005`. Name it something else, e.g. `formSection`.
-- The skeleton form pages are `[AllowAnonymous]` and render published templates only. Do not add
-  drafts, submissions or user data to them without cookie authentication; a browser cannot send the
-  bearer token the API requires.
+- The form pages render published templates only. `GET /forms` and `GET /forms/{id}` are
+  `[AllowAnonymous]`; submitting needs the `PmsCookie` scheme, because a browser navigation cannot send
+  the bearer token the API requires. Do not add drafts or other users' data to the anonymous pages.
+- `PmsCookie` is registered next to bearer authentication but is never the default challenge scheme.
+  `DefaultChallengeScheme` stays `JwtBearer`, so an unauthenticated API call answers 401 instead of
+  redirecting to `/forms/sign-in`. A `PmsSmart` policy scheme is the default *authenticate* scheme and
+  forwards to bearer when an `Authorization` header is present, the cookie otherwise; that is what
+  populates `HttpContext.User` for a browser page.
+- `[AllowAnonymous]` anywhere in the chain wins over `[Authorize]`, including on a single action. It is
+  therefore per-action on `FormsViewController`, never on the class, or the submit action would be
+  reachable anonymously.
+- `POST /forms/{id}` and `POST /forms/sign-out` carry `[ValidateAntiForgeryToken]`. A page that posts
+  must render `@Html.AntiForgeryToken()`, and a client must send the antiforgery cookie back with the
+  token or the request fails with 400 "could not be decrypted". A page with two forms (the layout's
+  sign-out form and the page's own) renders two tokens; take the one inside the form being posted.
+- `Auth:MagicLinkBaseUrl` is the React route in `appsettings.json` and the skeleton complete endpoint in
+  `appsettings.Development.json`, so the emailed link lands on the browser flow without the React app.
+  Change it back when the frontend takes over sign-in.
 - MVC rejects `[property: Required]` on record positional parameters with
   "validation metadata defined on property ... will be ignored". Put validation attributes directly on
   the parameter (`[Required] string Email`) or the request returns 500.

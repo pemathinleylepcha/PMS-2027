@@ -36,6 +36,8 @@ Dependencies point inward: `Api → Infrastructure → Application → Domain`. 
 
 ## Run
 
+Step-by-step commands with verified results: [`Docs/RUNNING.md`](Docs/RUNNING.md).
+
 ```bash
 # API — http://localhost:5278, Scalar docs at /scalar/v1
 dotnet run --project src/PMS.Api
@@ -112,8 +114,12 @@ build is a real gate rather than a formality.
 | `POST /api/forms/uploads` | Upload a proof file (multipart `file`), returns its id |
 | `GET /api/forms/uploads/{id}` | Upload metadata, for its owner or an Administrator |
 | `GET /api/forms/uploads/{id}/content` | Upload bytes, for its owner or an Administrator |
-| `GET /forms` | Server-rendered list of published forms (anonymous, skeleton) |
-| `GET /forms/{id}` | Server-rendered form fields for one published template (anonymous, skeleton) |
+| `GET /forms` | Server-rendered list of published forms (anonymous) |
+| `GET /forms/{id}` | Server-rendered form fields for one published template (anonymous) |
+| `POST /forms/{id}` | Submit a form from the browser (cookie, antiforgery) |
+| `GET /forms/submissions/{id}` | Confirmation for the submitter (cookie) |
+| `GET /forms/sign-in` | Browser sign-in: request a link, then exchange it for a cookie |
+| `POST /forms/sign-out` | Clear the browser cookie (antiforgery) |
 | `GET /scalar/v1` | Interactive API docs (development only) |
 | `GET /` | Redirects to `/scalar/v1` in development only |
 | `GET /sys` | System console — one browser page for seeding, user CRUD and forms |
@@ -287,17 +293,29 @@ dotnet run --project src/PMS.Api --Forms:Provider=Sql --Seed:Provider=Sql --Seed
 index on `(Key, Version)` are covered by tests against SQLite; SQL Server itself is not verified on
 this machine.
 
-### Server-rendered skeleton
+### Server-rendered pages
 
 `GET /forms` and `GET /forms/{id}` are MVC views under `src/PMS.Api/Views/FormsView/`, rendered by
-`FormsViewController`. They are deliberately plain: no CSS, no client script, no submission handler,
-and the submit button is disabled. Only published templates are rendered, which matches the API's
-visibility rule for a non-administrator, so the pages carry no drafts and no user data. The pages are
-anonymous because browser navigation cannot send a bearer token; submissions still go through
-`/api/forms` with a token.
+`FormsViewController`. They are deliberately plain: no CSS and no client script. Only published
+templates are rendered, which matches the API's visibility rule for a non-administrator, so the pages
+carry no drafts and no user data.
+
+Submitting needs a browser session, because a navigation cannot send a bearer token. The cookie scheme
+`PmsCookie` is registered next to bearer authentication but is never the default challenge scheme, so an
+unauthenticated API call still answers 401 instead of redirecting. A default policy scheme picks the
+handler per request: bearer when an `Authorization` header is present, the cookie otherwise.
+
+Sign-in reuses the passwordless link flow. `GET /forms/sign-in` asks for an address, the emailed token is
+exchanged at `GET /forms/sign-in/complete`, and the resulting cookie carries the same `sub`, `email`,
+`name`, `role` and `sid` claims as the bearer token. In Development `Auth:MagicLinkBaseUrl` points at
+that complete endpoint, so the link lands on the browser flow without the React app. `POST /forms/{id}`
+requires the cookie and an antiforgery token, validates the answers through `IFormService` against the
+published schema, and redirects to `GET /forms/submissions/{id}`. A rejected answer re-renders the form
+with the schema's per-field errors and what the user typed.
 
 The view folder is `FormsView`, not `Forms`, because MVC resolves views from the controller name
-(`FormsViewController`). Renaming the controller means renaming the folder with it.
+(`FormsViewController`). Renaming the controller means renaming the folder with it. The sign-in views
+live in `Views/FormsSignIn/`, matching `FormsSignInController`.
 
 ## System console
 
