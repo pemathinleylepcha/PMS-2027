@@ -65,6 +65,28 @@ public sealed class FormUploadTests(PmsApiFactory factory)
         Assert.Equal("FORM_UPLOAD_INVALID", problem.GetProperty("code").GetString());
     }
 
+    [Theory]
+    [InlineData("photo.png", "image/png")]
+    [InlineData("scan.jpg", "image/jpeg")]
+    [InlineData("certificate.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+    [InlineData("marks.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [InlineData("legacy.xls", "application/vnd.ms-excel")]
+    [InlineData("notes.txt", "text/plain")]
+    [InlineData("slides.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation")]
+    public async Task Upload_accepts_every_document_image_and_spreadsheet_type(
+        string fileName,
+        string contentType)
+    {
+        using var client = factory.CreateClient();
+        var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
+
+        var upload = await UploadAsync(client, token, fileName, contentType);
+
+        Assert.NotNull(upload);
+        Assert.Equal(fileName, upload.FileName);
+        Assert.Equal(contentType, upload.ContentType);
+    }
+
     [Fact]
     public async Task Upload_endpoint_rejects_an_anonymous_caller()
     {

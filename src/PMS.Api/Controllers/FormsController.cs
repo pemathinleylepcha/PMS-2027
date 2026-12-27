@@ -331,7 +331,11 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return NotFound();
         }
 
-        return File(result.Value.Content, result.Value.Detail.ContentType, result.Value.Detail.FileName);
+        return File(
+            result.Value.Content,
+            result.Value.Detail.ContentType,
+            result.Value.Detail.FileName,
+            enableRangeProcessing: true);
     }
 
     private ObjectResult Failure<T>(FormResult<T> result)

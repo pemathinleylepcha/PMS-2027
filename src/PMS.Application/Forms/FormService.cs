@@ -382,10 +382,25 @@ public sealed class FormService(
         contentType.ToLowerInvariant() switch
         {
             "application/pdf" => ".pdf",
+            "application/msword" => ".doc",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => ".docx",
+            "application/vnd.oasis.opendocument.text" => ".odt",
+            "application/rtf" => ".rtf",
+            "text/plain" => ".txt",
+            "application/vnd.ms-excel" => ".xls",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => ".xlsx",
+            "application/vnd.oasis.opendocument.spreadsheet" => ".ods",
+            "text/csv" => ".csv",
+            "application/vnd.ms-powerpoint" => ".ppt",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" => ".pptx",
+            "application/vnd.oasis.opendocument.presentation" => ".odp",
             "image/png" => ".png",
             "image/jpeg" => ".jpg",
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" => ".docx",
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" => ".xlsx",
+            "image/gif" => ".gif",
+            "image/webp" => ".webp",
+            "image/bmp" => ".bmp",
+            "image/tiff" => ".tiff",
+            "image/svg+xml" => ".svg",
             _ => ".bin"
         };
 

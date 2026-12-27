@@ -187,6 +187,7 @@ function ProofInput({
             id={`${field.name}-file`}
             name={`${field.name}-file`}
             type="file"
+            accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ods,.csv,.ppt,.pptx,.odp,.png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.svg,application/pdf,image/*"
             onChange={(event) => void onFile(event.target.files?.[0])}
           />
           {uploading && <span className="muted">Uploading...</span>}
