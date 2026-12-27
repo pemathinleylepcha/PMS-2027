@@ -3,36 +3,58 @@
     ViewData["Title"] = "Submission received";
 }
 
-<h1>Submission received</h1>
+<div class="page-head">
+    <span class="eyebrow">@Model.Submission.TemplateKey &middot; version @Model.Submission.TemplateVersion</span>
+    <h1>Submission received</h1>
+</div>
 
-<p>
-    @Model.Submission.TemplateKey &middot; version @Model.Submission.TemplateVersion &middot;
-    submitted @Model.Submission.SubmittedAt by @Model.Submission.SubmittedByEmail
-</p>
+<div class="notice notice--success">
+    <p>Your answers were validated and stored against this version of the form.</p>
+</div>
+
+<ul class="meta">
+    <li>Submitted @Model.Submission.SubmittedAt</li>
+    <li>@Model.Submission.SubmittedByEmail</li>
+</ul>
 
 @if (Model.Schema is null)
 {
-    <p>The template configuration is no longer available, so the answers cannot be labelled.</p>
+    <div class="card">
+        <p>The template configuration is no longer available, so the answers cannot be labelled.</p>
+    </div>
 }
 else
 {
-    <table>
-        <thead>
-            <tr>
-                <th>Field</th>
-                <th>Answer</th>
-            </tr>
-        </thead>
-        <tbody>
+    <div class="card">
+        <h2>Answers</h2>
+
+        <div class="answer-list">
             @foreach (var field in Model.Schema.Fields)
             {
-                <tr>
-                    <td>@field.Label</td>
-                    <td>@Model.Submission.DataJson</td>
-                </tr>
+                var answer = Model.Answers.GetValueOrDefault(field.Name);
+                var empty = string.IsNullOrWhiteSpace(answer);
+                var isNumber = field.Type == FormFieldType.Number && !empty;
+
+                <div class="answer">
+                    <span class="answer__label">@field.Label</span>
+                    @if (empty)
+                    {
+                        <p class="answer__value answer__value--empty">No answer</p>
+                    }
+                    else if (isNumber)
+                    {
+                        <p class="answer__value answer__value--number">@answer</p>
+                    }
+                    else
+                    {
+                        <p class="answer__value">@answer</p>
+                    }
+                </div>
             }
-        </tbody>
-    </table>
+        </div>
+    </div>
 }
 
-<p><a href="/forms">Back to forms</a></p>
+<div class="form-actions">
+    <a class="button button--quiet" href="/forms">Back to forms</a>
+</div>

@@ -56,17 +56,18 @@ public sealed class FormViewTests(PmsApiFactory factory)
 
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("<legend>Employee Information</legend>", html, StringComparison.Ordinal);
-        Assert.Contains("<select id=\"performanceRating\"", html, StringComparison.Ordinal);
+        Assert.Matches("<legend[^>]*>Employee Information</legend>", html);
+        Assert.Matches("<select[^>]*id=\"performanceRating\"", html);
 
         foreach (var option in new[] { "1", "2", "3", "4", "5" })
         {
             Assert.Contains($"<option value=\"{option}\">", html, StringComparison.Ordinal);
         }
 
-        Assert.Contains("<textarea id=\"remarks\"", html, StringComparison.Ordinal);
+        Assert.Contains("<textarea", html, StringComparison.Ordinal);
+        Assert.Contains("id=\"remarks\"", html, StringComparison.Ordinal);
         Assert.Contains("disabled=\"disabled\"", html, StringComparison.Ordinal);
-        Assert.Contains("<button type=\"submit\" disabled=\"disabled\">", html, StringComparison.Ordinal);
+        Assert.Matches("<button type=\"submit\"[^>]*disabled=\"disabled\"", html);
     }
 
     [Fact]

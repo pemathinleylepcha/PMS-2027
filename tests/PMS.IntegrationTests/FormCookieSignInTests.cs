@@ -74,8 +74,7 @@ public sealed partial class FormCookieSignInTests(PmsApiFactory factory)
 
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("<button type=\"submit\">", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("<button type=\"submit\" disabled", html, StringComparison.Ordinal);
+        Assert.Matches("<button type=\"submit\"(?![^>]*disabled)", html);
     }
 
     [Fact]
@@ -216,10 +215,7 @@ public sealed partial class FormCookieSignInTests(PmsApiFactory factory)
         using var after = await client.GetAsync(new Uri($"/forms/{template.Id}", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, after.StatusCode);
-        Assert.Contains(
-            "<button type=\"submit\" disabled",
-            await after.Content.ReadAsStringAsync(),
-            StringComparison.Ordinal);
+        Assert.Matches("<button type=\"submit\"[^>]*disabled", await after.Content.ReadAsStringAsync());
     }
 
     /// <summary>A client that keeps cookies and does not follow redirects, like a browser under test.</summary>

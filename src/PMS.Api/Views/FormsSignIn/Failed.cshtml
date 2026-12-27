@@ -3,8 +3,17 @@
     ViewData["Title"] = "Sign-in link not accepted";
 }
 
-<h1>Sign-in link not accepted</h1>
+<div class="card card--narrow">
+    <div class="page-head">
+        <span class="eyebrow">Link rejected</span>
+        <h1>Sign-in link not accepted</h1>
+    </div>
 
-<p>@Model.Message</p>
+    <div class="notice notice--danger" role="alert">
+        <p>@Model.Message</p>
+    </div>
 
-<p><a href="/forms/sign-in">Request a new link</a></p>
+    <div class="form-actions">
+        <a class="button" href="/forms/sign-in">Request a new link</a>
+    </div>
+</div>

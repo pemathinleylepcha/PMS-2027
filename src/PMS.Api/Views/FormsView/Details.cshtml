@@ -5,6 +5,7 @@
     var hasUpload = Model.Schema.Fields.Any(
         field => field.Type == FormFieldType.Proof
             && field.ProofModes.Contains("upload", StringComparer.Ordinal));
+    var hasErrors = Model.Errors.Count > 0;
 }
 
 @functions {
@@ -17,22 +18,37 @@
     };
 }
 
-<h1>@Model.Template.Title</h1>
+<div class="page-head">
+    <span class="eyebrow">@Model.Template.Key &middot; version @Model.Template.Version</span>
+    <h1>@Model.Template.Title</h1>
 
-@if (!string.IsNullOrWhiteSpace(Model.Template.Description))
+    @if (!string.IsNullOrWhiteSpace(Model.Template.Description))
+    {
+        <p>@Model.Template.Description</p>
+    }
+</div>
+
+<ul class="meta">
+    <li><span class="badge badge--published">@Model.Template.Status</span></li>
+    <li>@Model.Schema.Fields.Count fields</li>
+    <li>@Model.Schema.Sections.Count sections</li>
+</ul>
+
+@if (hasErrors)
 {
-    <p>@Model.Template.Description</p>
+    <div class="notice notice--danger" role="alert">
+        <p>Some answers need attention. The messages are shown against each field below.</p>
+    </div>
 }
-
-<p>
-    Key @Model.Template.Key &middot; version @Model.Template.Version &middot; @Model.Template.Status
-</p>
 
 @if (!signedIn)
 {
-    <p>
-        <a href="/forms/sign-in?returnUrl=/forms/@Model.Template.Id">Sign in</a> to submit this form.
-    </p>
+    <div class="notice">
+        <p>
+            <a href="/forms/sign-in?returnUrl=/forms/@Model.Template.Id">Sign in</a> to submit this form.
+            Answers are kept against your account.
+        </p>
+    </div>
 }
 
 <form method="post" action="/forms/@Model.Template.Id" enctype="@(hasUpload ? "multipart/form-data" : "application/x-www-form-urlencoded")">
@@ -40,73 +56,182 @@
 
     @foreach (var formSection in Model.Schema.Sections)
     {
-        <fieldset>
-            <legend>@formSection.Title</legend>
+        <fieldset class="form-section">
+            <legend class="form-section__legend">@formSection.Title</legend>
 
             @foreach (var field in formSection.Fields)
             {
                 var value = Model.Values.GetValueOrDefault(field.Name);
+                var invalid = Model.Errors.ContainsKey(field.Name);
+                var controlClass = invalid ? "field__control field__control--invalid" : "field__control";
+                var describedBy = invalid ? $"{field.Name}-error" : null;
 
-                <p>
-                    <label for="@field.Name">@field.Label</label>
-
+                <div class="field">
                     @switch (field.Type)
                     {
-                        case FormFieldType.TextArea:
-                            <textarea id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly">@value</textarea>
+                        case FormFieldType.Proof:
+                            @* Two controls, one answer: a label without for= avoids pointing at only one. *@
+                            <span class="field__label">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="field__required" aria-hidden="true">*</span>
+                                }
+                            </span>
+                            <span class="field__hint">Provide a reference link or upload a file, not both.</span>
+
+                            <div class="field__proof" id="@field.Name">
+                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
+                                {
+                                    <div class="field__proof-row">
+                                        <label class="field__proof-label" for="@(field.Name)_url">Reference link</label>
+                                        <input type="url"
+                                               class="@controlClass"
+                                               id="@(field.Name)_url"
+                                               name="@(field.Name)_url"
+                                               value="@Model.Values.GetValueOrDefault($"{field.Name}_url")"
+                                               placeholder="https://"
+                                               disabled="@field.ReadOnly" />
+                                    </div>
+                                }
+                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal)
+                                    && field.ProofModes.Contains("upload", StringComparer.Ordinal))
+                                {
+                                    <span class="field__proof-sep">or</span>
+                                }
+                                @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
+                                {
+                                    <div class="field__proof-row">
+                                        <label class="field__proof-label" for="@(field.Name)_file">Upload a file</label>
+                                        <input type="file"
+                                               class="@controlClass"
+                                               id="@(field.Name)_file"
+                                               name="@(field.Name)_file"
+                                               disabled="@field.ReadOnly" />
+                                    </div>
+                                }
+                            </div>
                             break;
+
+                        case FormFieldType.TextArea:
+                            <label class="field__label" for="@field.Name">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="field__required" aria-hidden="true">*</span>
+                                }
+                            </label>
+                            <textarea class="@controlClass"
+                                      id="@field.Name"
+                                      name="@field.Name"
+                                      maxlength="@field.MaxLength"
+                                      aria-describedby="@describedBy"
+                                      disabled="@field.ReadOnly">@value</textarea>
+                            break;
+
                         case FormFieldType.Select:
-                            <select id="@field.Name" name="@field.Name" disabled="@field.ReadOnly">
-                                <option value="">Select...</option>
+                            <label class="field__label" for="@field.Name">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="field__required" aria-hidden="true">*</span>
+                                }
+                            </label>
+                            <select class="@controlClass"
+                                    id="@field.Name"
+                                    name="@field.Name"
+                                    aria-describedby="@describedBy"
+                                    disabled="@field.ReadOnly">
+                                <option value="">Select&hellip;</option>
                                 @foreach (var option in field.Options)
                                 {
                                     <option value="@option" selected="@(string.Equals(value, option, StringComparison.Ordinal))">@option</option>
                                 }
                             </select>
                             break;
-                        case FormFieldType.Checkbox:
-                            <input type="checkbox" id="@field.Name" name="@field.Name" value="true" checked="@Model.Values.ContainsKey(field.Name)" disabled="@field.ReadOnly" />
-                            break;
-                        case FormFieldType.Number:
-                            @* step="any" so a decimal total is accepted, not just a whole number. *@
-                            <input type="number" step="any" id="@field.Name" name="@field.Name" value="@value" disabled="@field.ReadOnly" />
-                            break;
-                        case FormFieldType.Proof:
-                            @* Either a link or a file, never both: the answer is one object with a kind. *@
-                            <span id="@field.Name">
-                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
-                                {
-                                    <input type="url" name="@(field.Name)_url" value="@Model.Values.GetValueOrDefault($"{field.Name}_url")" placeholder="https://reference" disabled="@field.ReadOnly" />
-                                }
-                                @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
-                                {
-                                    <input type="file" name="@(field.Name)_file" disabled="@field.ReadOnly" />
-                                }
-                            </span>
-                            break;
-                        default:
-                            <input type="@InputType(field.Type)" id="@field.Name" name="@field.Name" value="@value" maxlength="@field.MaxLength" disabled="@field.ReadOnly" />
-                            break;
-                    }
 
-                    @if (field.Required)
-                    {
-                        <span>required</span>
+                        case FormFieldType.Checkbox:
+                            <div class="field__check">
+                                <input type="checkbox"
+                                       id="@field.Name"
+                                       name="@field.Name"
+                                       value="true"
+                                       checked="@Model.Values.ContainsKey(field.Name)"
+                                       aria-describedby="@describedBy"
+                                       disabled="@field.ReadOnly" />
+                                <label for="@field.Name">
+                                    @field.Label
+                                    @if (field.Required)
+                                    {
+                                        <span class="field__required" aria-hidden="true">*</span>
+                                    }
+                                </label>
+                            </div>
+                            break;
+
+                        case FormFieldType.Number:
+                            <label class="field__label" for="@field.Name">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="field__required" aria-hidden="true">*</span>
+                                }
+                            </label>
+                            <span class="field__hint">Decimals are accepted, for example 4.75.</span>
+                            @* step="any" so a decimal total is accepted, not just a whole number. *@
+                            <input type="number"
+                                   step="any"
+                                   class="@controlClass"
+                                   id="@field.Name"
+                                   name="@field.Name"
+                                   value="@value"
+                                   aria-describedby="@describedBy"
+                                   disabled="@field.ReadOnly" />
+                            break;
+
+                        default:
+                            <label class="field__label" for="@field.Name">
+                                @field.Label
+                                @if (field.Required)
+                                {
+                                    <span class="field__required" aria-hidden="true">*</span>
+                                }
+                            </label>
+                            <input type="@InputType(field.Type)"
+                                   class="@controlClass"
+                                   id="@field.Name"
+                                   name="@field.Name"
+                                   value="@value"
+                                   maxlength="@field.MaxLength"
+                                   aria-describedby="@describedBy"
+                                   disabled="@field.ReadOnly" />
+                            break;
                     }
 
                     @if (field.ReadOnly)
                     {
-                        <span>read-only, supplied by the server</span>
+                        <span class="field__hint">Read-only, supplied by the server.</span>
                     }
 
                     @if (Model.Errors.TryGetValue(field.Name, out var messages))
                     {
-                        <span>@string.Join(" ", messages)</span>
+                        <span class="field__error" id="@(field.Name)-error">@string.Join(" ", messages)</span>
                     }
-                </p>
+                </div>
             }
         </fieldset>
     }
 
-    <button type="submit" disabled="@(!signedIn)">Submit</button>
+    <div class="form-actions">
+        <button type="submit" class="button" disabled="@(!signedIn)">Submit</button>
+
+        @if (!signedIn)
+        {
+            <p class="form-actions__note">Sign in to enable submission.</p>
+        }
+        else
+        {
+            <p class="form-actions__note">Your answers are validated against version @Model.Template.Version of this form.</p>
+        }
+    </div>
 </form>

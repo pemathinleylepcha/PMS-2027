@@ -4,28 +4,40 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] - PMS</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
-    <header>
-        <nav>
-            <a href="/forms">Forms</a>
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="brand" href="/forms">PMS<span class="brand__mark">-2027</span></a>
 
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                <span>@User.FindFirst("email")?.Value</span>
-                <form method="post" action="/forms/sign-out">
-                    @Html.AntiForgeryToken()
-                    <button type="submit">Sign out</button>
-                </form>
-            }
-            else
-            {
-                <a href="/forms/sign-in">Sign in</a>
-            }
-        </nav>
+            <nav class="site-nav" aria-label="Main">
+                <a href="/forms">Forms</a>
+
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <span class="site-nav__user">@User.FindFirst("email")?.Value</span>
+                    <form method="post" action="/forms/sign-out">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="button button--quiet">Sign out</button>
+                    </form>
+                }
+                else
+                {
+                    <a href="/forms/sign-in">Sign in</a>
+                }
+            </nav>
+        </div>
     </header>
-    <main>
+
+    <main class="site-main">
         @RenderBody()
     </main>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            PMS-2027 &middot; Performance Management System
+        </div>
+    </footer>
 </body>
 </html>
