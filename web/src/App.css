@@ -827,3 +827,73 @@ input[type='checkbox'] {
     color: var(--muted);
   }
 }
+
+/* Administration dashboard */
+
+.tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--line, #e2e5ea);
+  overflow-x: auto;
+}
+
+.tabs__tab {
+  padding: 0.6rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tabs__tab.is-active {
+  border-bottom-color: var(--accent, #2f6fed);
+  font-weight: 600;
+}
+
+.admin-search {
+  min-width: 16rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line, #e2e5ea);
+  border-radius: 0.4rem;
+  font: inherit;
+}
+
+.admin-sub {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--muted, #6b7280);
+}
+
+.admin-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.9rem;
+}
+
+.admin-form .field--wide,
+.admin-form .admin-form__actions {
+  grid-column: 1 / -1;
+}
+
+.admin-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-roles legend {
+  margin-bottom: 0.35rem;
+}
+
+.admin-form__actions {
+  display: flex;
+  justify-content: flex-end;
+}

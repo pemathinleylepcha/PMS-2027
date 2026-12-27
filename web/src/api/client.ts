@@ -109,6 +109,150 @@ export interface FormUpload {
   uploadedAt: string
 }
 
+export interface DirectoryUser {
+  id: string
+  email: string
+  displayName: string
+  firstName: string
+  middleName: string
+  lastName: string
+  fullName: string
+  employeeNumber: string
+  department: string
+  designation: string
+  phone: string
+  photoPath: string | null
+  reportsToUserId: string | null
+  appraiserUserId: string | null
+  reviewerUserId: string | null
+  assignedFormKey: string | null
+  markingDataPath: string | null
+  isActive: boolean
+  roles: string[]
+  emailVerifiedAt: string | null
+  lastLoginAt: string | null
+  createdAt: string
+  modifiedAt: string | null
+}
+
+export interface DirectoryStats {
+  total: number
+  active: number
+  inactive: number
+  withManager: number
+  withoutManager: number
+  emailVerified: number
+  neverSignedIn: number
+  byRole: Record<string, number>
+  byDepartment: Record<string, number>
+}
+
+export interface CreateUserBody {
+  email: string
+  firstName: string
+  middleName: string | null
+  lastName: string
+  employeeNumber: string | null
+  department: string | null
+  designation: string | null
+  phone: string | null
+  photoPath: string | null
+  reportsToUserId: string | null
+  appraiserUserId: string | null
+  reviewerUserId: string | null
+  assignedFormKey: string | null
+  markingDataPath: string | null
+  isActive: boolean
+  roles: string[]
+}
+
+export type CampaignStatus = 'Draft' | 'Scheduled' | 'Running' | 'Completed' | 'Cancelled'
+
+export type CampaignAudienceKind = 'Everyone' | 'Role' | 'Department' | 'SubtreeOf'
+
+export interface Campaign {
+  id: string
+  name: string
+  description: string
+  templateId: string | null
+  audienceKind: CampaignAudienceKind
+  audienceValue: string | null
+  status: CampaignStatus
+  scheduledAt: string | null
+  dueDate: string | null
+  recipientCount: number
+  sentCount: number
+  failedCount: number
+  lastRunAt: string | null
+  cancellationReason: string | null
+  createdAt: string
+  modifiedAt: string | null
+}
+
+export interface CampaignBody {
+  name: string
+  description: string | null
+  templateId: string | null
+  audienceKind: CampaignAudienceKind
+  audienceValue: string | null
+  scheduledAt: string | null
+  dueDate: string | null
+}
+
+export interface CampaignLaunch {
+  recipients: number
+  sent: number
+  failed: number
+}
+
+export interface CampaignStats {
+  total: number
+  draft: number
+  scheduled: number
+  running: number
+  completed: number
+  cancelled: number
+  invitationsSent: number
+  automationRules: number
+  automationEnabled: number
+}
+
+export type EmailTrigger =
+  | 'CampaignInvite'
+  | 'SubmissionReminder'
+  | 'SubmissionReceived'
+  | 'AppraisalApproved'
+  | 'AppraisalRejected'
+
+export interface EmailRule {
+  id: string
+  name: string
+  trigger: EmailTrigger
+  delayDays: number
+  subject: string
+  bodyTemplate: string
+  isEnabled: boolean
+  sentCount: number
+  lastSentAt: string | null
+  createdAt: string
+  modifiedAt: string | null
+}
+
+export interface EmailRuleBody {
+  name: string
+  trigger: EmailTrigger
+  delayDays: number
+  subject: string
+  bodyTemplate: string
+  isEnabled: boolean
+}
+
+export interface CampaignOptions {
+  audienceKinds: CampaignAudienceKind[]
+  triggers: { value: EmailTrigger; name: string }[]
+  roles: string[]
+}
+
 export class ApiError extends Error {
   readonly status: number
   readonly code?: string
@@ -262,6 +406,12 @@ export const listTemplates = () => request<FormTemplateSummary[]>('/api/forms/te
 
 export const getTemplate = (id: string) => request<FormTemplate>(`/api/forms/templates/${id}`)
 
+export const publishTemplate = (id: string) =>
+  request<FormTemplate>(`/api/forms/templates/${id}/publish`, { method: 'POST' })
+
+export const archiveTemplate = (id: string) =>
+  request<FormTemplate>(`/api/forms/templates/${id}/archive`, { method: 'POST' })
+
 export const submitForm = (id: string, data: Record<string, unknown>) =>
   request<FormSubmission>(`/api/forms/templates/${id}/submissions`, {
     method: 'POST',
@@ -271,6 +421,52 @@ export const submitForm = (id: string, data: Record<string, unknown>) =>
 export const listSubmissions = () => request<FormSubmission[]>('/api/forms/submissions')
 
 export const getSubmission = (id: string) => request<FormSubmission>(`/api/forms/submissions/${id}`)
+
+export const listUsers = () => request<DirectoryUser[]>('/api/users')
+
+export const getUserStats = () => request<DirectoryStats>('/api/users/stats')
+
+export const listRoles = () => request<string[]>('/api/users/roles')
+
+export const createUser = (body: CreateUserBody) =>
+  request<DirectoryUser>('/api/users', { method: 'POST', body })
+
+export const updateUser = (id: string, body: Omit<CreateUserBody, 'email'>) =>
+  request<DirectoryUser>(`/api/users/${id}`, { method: 'PUT', body })
+
+export const deleteUser = (id: string) => request<void>(`/api/users/${id}`, { method: 'DELETE' })
+
+export const listCampaigns = () => request<Campaign[]>('/api/campaigns')
+
+export const getCampaignStats = () => request<CampaignStats>('/api/campaigns/stats')
+
+export const getCampaignOptions = () => request<CampaignOptions>('/api/campaigns/options')
+
+export const createCampaign = (body: CampaignBody) =>
+  request<Campaign>('/api/campaigns', { method: 'POST', body })
+
+export const updateCampaign = (id: string, body: CampaignBody) =>
+  request<Campaign>(`/api/campaigns/${id}`, { method: 'PUT', body })
+
+export const deleteCampaign = (id: string) =>
+  request<void>(`/api/campaigns/${id}`, { method: 'DELETE' })
+
+export const launchCampaign = (id: string) =>
+  request<CampaignLaunch>(`/api/campaigns/${id}/launch`, { method: 'POST' })
+
+export const cancelCampaign = (id: string, reason: string | null) =>
+  request<Campaign>(`/api/campaigns/${id}/cancel`, { method: 'POST', body: { reason } })
+
+export const listEmailRules = () => request<EmailRule[]>('/api/campaigns/automation')
+
+export const createEmailRule = (body: EmailRuleBody) =>
+  request<EmailRule>('/api/campaigns/automation', { method: 'POST', body })
+
+export const updateEmailRule = (id: string, body: EmailRuleBody) =>
+  request<EmailRule>(`/api/campaigns/automation/${id}`, { method: 'PUT', body })
+
+export const deleteEmailRule = (id: string) =>
+  request<void>(`/api/campaigns/automation/${id}`, { method: 'DELETE' })
 
 export async function uploadProof(file: File): Promise<FormUpload> {
   const form = new FormData()

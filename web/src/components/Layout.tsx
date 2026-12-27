@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { useAuth } from '../auth/context'
 import { navigate, usePathname } from '../router'
 
-const links = [
+const links: { href: string; label: string; roles?: string[] }[] = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/forms', label: 'Forms' },
   { href: '/submissions', label: 'Submissions' },
+  { href: '/admin', label: 'Admin', roles: ['Administrator', 'Hr'] },
 ]
 
 export function Layout({ children }: { children: ReactNode }) {
@@ -30,16 +31,18 @@ export function Layout({ children }: { children: ReactNode }) {
         </a>
 
         <nav className="nav" aria-label="Primary">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className={pathname === link.href || pathname.startsWith(`${link.href}/`) ? 'nav__link is-active' : 'nav__link'}
-              onClick={(event) => onNavigate(event, link.href)}
-            >
-              {link.label}
-            </a>
-          ))}
+          {links
+            .filter((link) => !link.roles || link.roles.some((role) => user?.roles.includes(role)))
+            .map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className={pathname === link.href || pathname.startsWith(`${link.href}/`) ? 'nav__link is-active' : 'nav__link'}
+                onClick={(event) => onNavigate(event, link.href)}
+              >
+                {link.label}
+              </a>
+            ))}
         </nav>
 
         {user && (

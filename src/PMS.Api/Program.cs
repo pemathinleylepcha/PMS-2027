@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using PMS.Api.Authentication;
@@ -30,7 +31,11 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 // ---------------------------------------------------------------------------
 // API surface
 // ---------------------------------------------------------------------------
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddJsonOptions(options =>
+        // Enums travel as their names so a client never has to know the numeric order, and a contract
+        // that gains a member does not silently change meaning.
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddOpenApi(options =>
 {

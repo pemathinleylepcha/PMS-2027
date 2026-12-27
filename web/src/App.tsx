@@ -4,6 +4,7 @@ import { useAuth } from './auth/context'
 import { Layout } from './components/Layout'
 import { Redirect } from './components/Redirect'
 import { DashboardPage } from './pages/DashboardPage'
+import { AdminPage } from './pages/admin/AdminPage'
 import { FormFillPage } from './pages/FormFillPage'
 import { FormsPage } from './pages/FormsPage'
 import { SignInPage } from './pages/SignInPage'
@@ -50,6 +51,8 @@ function Routes() {
 
   if (pathname === '/dashboard') {
     page = <DashboardPage />
+  } else if (pathname === '/admin') {
+    page = <AdminPage />
   } else if (pathname === '/forms') {
     page = <FormsPage />
   } else if (formMatch && idPattern.test(formMatch[1])) {

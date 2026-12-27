@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PMS.Application.Campaigns;
 using PMS.Application.Common.Abstractions;
 using PMS.Application.Forms;
 using PMS.Application.Forms.Abstractions;
@@ -141,6 +142,7 @@ public static class DependencyInjection
         // Placeholder stores. Swap these registrations for EF Core / Redis implementations without
         // touching the application layer, which only depends on the abstractions.
         services.AddSingleton<IUserStore, InMemoryUserStore>();
+        services.AddSingleton<ICampaignStore, InMemoryCampaignStore>();
         services.AddSingleton<ISessionStore, InMemorySessionStore>();
         services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
         services.AddSingleton<ILoginLinkStore, InMemoryLoginLinkStore>();
