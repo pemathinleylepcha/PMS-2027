@@ -13,13 +13,15 @@ public sealed class FormSchema
     public const int MaxFields = 200;
     public const int MaxOptions = 100;
     public const int MaxTextLength = 10000;
+    public const decimal MaxMarksLimit = 1000m;
 
     private readonly Dictionary<string, FormField> _fieldsByName;
 
-    private FormSchema(IReadOnlyList<FormSection> sections)
+    private FormSchema(IReadOnlyList<FormSection> sections, DateOnly? dueDate)
     {
         Sections = sections;
         Fields = sections.SelectMany(section => section.Fields).ToArray();
+        DueDate = dueDate;
         _fieldsByName = Fields.ToDictionary(field => field.Name, StringComparer.Ordinal);
     }
 
@@ -27,6 +29,15 @@ public sealed class FormSchema
 
     /// <summary>Every field in the form, flattened in section order.</summary>
     public IReadOnlyList<FormField> Fields { get; }
+
+    /// <summary>The date the form is due, when the template declares one.</summary>
+    public DateOnly? DueDate { get; }
+
+    /// <summary>Sum of every field's marks, or zero when nothing is marked.</summary>
+    public decimal TotalMarks => Fields.Sum(item => item.MaxMarks ?? 0m);
+
+    /// <summary>True when at least one field carries marks, so a total is worth showing.</summary>
+    public bool IsMarked => TotalMarks > 0m;
 
     public FormField? FindField(string name)
     {
@@ -155,9 +166,35 @@ public sealed class FormSchema
             errors.Add($"A form cannot have more than {MaxFields} fields.");
         }
 
+        // Read the due date before deciding, so an invalid value fails the parse instead of being
+        // added to a list that has already been checked.
+        var dueDate = ReadDueDate(root, errors);
+
         return errors.Count > 0
             ? FormSchemaParseResult.Failure(errors)
-            : FormSchemaParseResult.Success(new FormSchema(sections));
+            : FormSchemaParseResult.Success(new FormSchema(sections, dueDate));
+    }
+
+    /// <summary>
+    /// Reads the optional due date. An unparseable value is an error rather than a silent null, so an
+    /// author is told instead of the header quietly losing its date.
+    /// </summary>
+    private static DateOnly? ReadDueDate(JsonElement root, List<string> errors)
+    {
+        var text = ReadString(root, "dueDate");
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            errors.Add("dueDate must be a date in yyyy-MM-dd format.");
+            return null;
+        }
+
+        return date;
     }
 
     private static FormSection? TryReadSection(
@@ -207,10 +244,21 @@ public sealed class FormSchema
             return null;
         }
 
+        var weightage = ReadInt(element, "weightage");
+
+        if (weightage is < 0 or > 100)
+        {
+            errors.Add($"{path}.weightage must be between 0 and 100.");
+            return null;
+        }
+
         return new FormSection(
             string.IsNullOrWhiteSpace(id) ? $"section-{path}" : id,
             title,
-            fields);
+            fields)
+        {
+            Weightage = weightage
+        };
     }
 
     private static FormField? TryReadField(
@@ -275,6 +323,14 @@ public sealed class FormSchema
             return null;
         }
 
+        var maxMarks = ReadDecimal(element, "maxMarks");
+
+        if (maxMarks is <= 0m or > MaxMarksLimit)
+        {
+            errors.Add($"{path}.maxMarks must be greater than 0 and at most {MaxMarksLimit}.");
+            return null;
+        }
+
         return new FormField(
             name,
             type,
@@ -284,7 +340,8 @@ public sealed class FormSchema
             maxLength,
             options)
         {
-            ProofModes = proofModes
+            ProofModes = proofModes,
+            MaxMarks = maxMarks
         };
     }
 
@@ -416,6 +473,15 @@ public sealed class FormSchema
                 if (value.ValueKind != JsonValueKind.Number)
                 {
                     AddError(errors, field.Name, "This field must be a number.");
+                    break;
+                }
+
+                // A marked field is a score, so it cannot exceed its own maximum or go negative.
+                if (field.MaxMarks is { } maxMarks
+                    && value.TryGetDecimal(out var score)
+                    && (score < 0m || score > maxMarks))
+                {
+                    AddError(errors, field.Name, $"This score must be between 0 and {maxMarks}.");
                 }
 
                 break;
@@ -582,6 +648,27 @@ public sealed class FormSchema
 
         if (value.ValueKind == JsonValueKind.String
             && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+        {
+            return parsed;
+        }
+
+        return null;
+    }
+
+    private static decimal? ReadDecimal(JsonElement element, string propertyName)
+    {
+        if (!element.TryGetProperty(propertyName, out var value))
+        {
+            return null;
+        }
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDecimal(out var number))
+        {
+            return number;
+        }
+
+        if (value.ValueKind == JsonValueKind.String
+            && decimal.TryParse(value.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
         {
             return parsed;
         }

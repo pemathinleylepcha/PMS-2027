@@ -1,7 +1,17 @@
 namespace PMS.Domain.Forms;
 
 /// <summary>A titled group of fields inside a form.</summary>
-public sealed record FormSection(string Id, string Title, IReadOnlyList<FormField> Fields);
+public sealed record FormSection(string Id, string Title, IReadOnlyList<FormField> Fields)
+{
+    /// <summary>
+    /// Share of the total mark this section carries, as a percentage. Null when the form is not
+    /// marked, which keeps an unmarked form valid.
+    /// </summary>
+    public int? Weightage { get; init; }
+
+    /// <summary>Sum of the section's field marks, or zero when nothing in it is marked.</summary>
+    public decimal TotalMarks => Fields.Sum(item => item.MaxMarks ?? 0m);
+}
 
 /// <summary>
 /// One answerable field. <see cref="ReadOnly"/> marks a value the server supplies, so a client that
@@ -18,6 +28,12 @@ public sealed record FormField(
     IReadOnlyList<string> Options)
 {
     public IReadOnlyList<string> ProofModes { get; init; } = [];
+
+    /// <summary>
+    /// Maximum marks this field can score. Null when the field is not marked. A number field with
+    /// marks renders as a score input bounded by this value.
+    /// </summary>
+    public decimal? MaxMarks { get; init; }
 }
 
 /// <summary>

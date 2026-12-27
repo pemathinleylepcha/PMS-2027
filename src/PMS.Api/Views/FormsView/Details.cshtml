@@ -1,3 +1,4 @@
+@using System.Globalization
 @model FormTemplateView
 @{
     ViewData["Title"] = Model.Template.Title;
@@ -6,6 +7,7 @@
         field => field.Type == FormFieldType.Proof
             && field.ProofModes.Contains("upload", StringComparer.Ordinal));
     var hasErrors = Model.Errors.Count > 0;
+    var totalMarks = Model.Schema.TotalMarks;
 }
 
 @functions {
@@ -16,28 +18,66 @@
         FormFieldType.Date => "date",
         _ => "text"
     };
+
+    private static string Marks(decimal? value) =>
+        value is { } marks ? marks.ToString("0.##", CultureInfo.InvariantCulture) : "—";
 }
 
-<div class="page-head">
-    <span class="eyebrow">@Model.Template.Key &middot; version @Model.Template.Version</span>
-    <h1>@Model.Template.Title</h1>
+<div class="assessment-head">
+    <div class="assessment-head__main">
+        <span class="assessment-head__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 11l2 2 4-4" />
+                <rect x="4" y="4" width="16" height="17" rx="2" />
+                <path d="M9 2h6v4H9z" />
+            </svg>
+        </span>
+        <div>
+            <h1>@Model.Template.Title</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.Template.Description))
+            {
+                <p class="assessment-head__sub">@Model.Template.Description</p>
+            }
+            else
+            {
+                <p class="assessment-head__sub">Complete every section, then submit.</p>
+            }
+        </div>
+    </div>
 
-    @if (!string.IsNullOrWhiteSpace(Model.Template.Description))
+    @if (Model.Schema.DueDate is { } due)
     {
-        <p>@Model.Template.Description</p>
+        <span class="assessment-head__due">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="16" rx="2" />
+                <path d="M8 3v4M16 3v4M3 11h18" />
+            </svg>
+            Due Date: @due.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
+        </span>
     }
 </div>
 
-<ul class="meta">
-    <li><span class="badge badge--published">@Model.Template.Status</span></li>
-    <li>@Model.Schema.Fields.Count fields</li>
-    <li>@Model.Schema.Sections.Count sections</li>
-</ul>
+<ol class="stepper" aria-label="Progress">
+    <li class="stepper__step is-done">
+        <span class="stepper__dot" aria-hidden="true">&#10003;</span>
+        <span class="stepper__label">General Info</span>
+    </li>
+    <li class="stepper__step is-active" aria-current="step">
+        <span class="stepper__dot" aria-hidden="true">2</span>
+        <span class="stepper__label">Assessment</span>
+    </li>
+    <li class="stepper__step">
+        <span class="stepper__dot" aria-hidden="true">3</span>
+        <span class="stepper__label">Review &amp; Submit</span>
+    </li>
+</ol>
 
 @if (hasErrors)
 {
     <div class="notice notice--danger" role="alert">
-        <p>Some answers need attention. The messages are shown against each field below.</p>
+        <p>Some answers need attention. The messages are shown against each question below.</p>
     </div>
 }
 
@@ -54,184 +94,304 @@
 <form method="post" action="/forms/@Model.Template.Id" enctype="@(hasUpload ? "multipart/form-data" : "application/x-www-form-urlencoded")">
     @Html.AntiForgeryToken()
 
-    @foreach (var formSection in Model.Schema.Sections)
+    @for (var sectionIndex = 0; sectionIndex < Model.Schema.Sections.Count; sectionIndex++)
     {
-        <fieldset class="form-section">
-            <legend class="form-section__legend">@formSection.Title</legend>
+        var formSection = Model.Schema.Sections[sectionIndex];
+        var tone = (sectionIndex % 3) + 1;
 
-            @foreach (var field in formSection.Fields)
-            {
-                var value = Model.Values.GetValueOrDefault(field.Name);
-                var invalid = Model.Errors.ContainsKey(field.Name);
-                var controlClass = invalid ? "field__control field__control--invalid" : "field__control";
-                var describedBy = invalid ? $"{field.Name}-error" : null;
+        <section class="section-card section-card--tone-@tone">
+            <header class="section-card__head">
+                <span class="section-card__icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+                    </svg>
+                </span>
+                <h2 class="section-card__title">Section @(sectionIndex + 1): @formSection.Title</h2>
 
-                <div class="field">
-                    @switch (field.Type)
+                @if (formSection.Weightage is { } weightage)
+                {
+                    <span class="section-card__weight">Weightage : @weightage%</span>
+                }
+
+                @if (formSection.TotalMarks > 0m)
+                {
+                    <span class="section-card__total">
+                        (Total Marks: @Marks(formSection.TotalMarks)@(totalMarks > 0m ? $" / {Marks(totalMarks)}" : string.Empty))
+                    </span>
+                }
+            </header>
+
+            <table class="score-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="score-table__num">#</th>
+                        <th scope="col">Question</th>
+                        <th scope="col" class="score-table__marks">Marks</th>
+                        <th scope="col">Answer</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (var fieldIndex = 0; fieldIndex < formSection.Fields.Count; fieldIndex++)
                     {
-                        case FormFieldType.Proof:
-                            @* Two controls, one answer: a label without for= avoids pointing at only one. *@
-                            <span class="field__label">
-                                @field.Label
-                                @if (field.Required)
-                                {
-                                    <span class="field__required" aria-hidden="true">*</span>
-                                }
-                            </span>
-                            <span class="field__hint">Provide a reference link or upload a file, not both.</span>
+                        var field = formSection.Fields[fieldIndex];
+                        var value = Model.Values.GetValueOrDefault(field.Name);
+                        var invalid = Model.Errors.ContainsKey(field.Name);
+                        var controlClass = invalid ? "field__control field__control--invalid" : "field__control";
+                        var describedBy = invalid ? $"{field.Name}-error" : null;
+                        var isScore = field.Type == FormFieldType.Number && field.MaxMarks is not null;
 
-                            <div class="field__proof" id="@field.Name">
-                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
-                                {
-                                    <div class="field__proof-row">
-                                        <label class="field__proof-label" for="@(field.Name)_url">Reference link</label>
-                                        <input type="url"
-                                               class="@controlClass"
-                                               id="@(field.Name)_url"
-                                               name="@(field.Name)_url"
-                                               value="@Model.Values.GetValueOrDefault($"{field.Name}_url")"
-                                               placeholder="https://"
-                                               disabled="@field.ReadOnly" />
-                                    </div>
-                                }
-                                @if (field.ProofModes.Contains("link", StringComparer.Ordinal)
-                                    && field.ProofModes.Contains("upload", StringComparer.Ordinal))
-                                {
-                                    <span class="field__proof-sep">or</span>
-                                }
-                                @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
-                                {
-                                    <div class="field__proof-row">
-                                        <label class="field__proof-label" for="@(field.Name)_file">Upload a file</label>
-                                        <input type="file"
-                                               class="@controlClass"
-                                               id="@(field.Name)_file"
-                                               name="@(field.Name)_file"
-                                               disabled="@field.ReadOnly" />
-                                    </div>
-                                }
-                            </div>
-                            break;
+                        <tr class="@(invalid ? "is-invalid" : null)">
+                            <td class="score-table__num">@(sectionIndex + 1).@(fieldIndex + 1)</td>
 
-                        case FormFieldType.TextArea:
-                            <label class="field__label" for="@field.Name">
-                                @field.Label
-                                @if (field.Required)
-                                {
-                                    <span class="field__required" aria-hidden="true">*</span>
-                                }
-                            </label>
-                            <textarea class="@controlClass"
-                                      id="@field.Name"
-                                      name="@field.Name"
-                                      maxlength="@field.MaxLength"
-                                      aria-describedby="@describedBy"
-                                      disabled="@field.ReadOnly">@value</textarea>
-                            break;
-
-                        case FormFieldType.Select:
-                            <label class="field__label" for="@field.Name">
-                                @field.Label
-                                @if (field.Required)
-                                {
-                                    <span class="field__required" aria-hidden="true">*</span>
-                                }
-                            </label>
-                            <select class="@controlClass"
-                                    id="@field.Name"
-                                    name="@field.Name"
-                                    aria-describedby="@describedBy"
-                                    disabled="@field.ReadOnly">
-                                <option value="">Select&hellip;</option>
-                                @foreach (var option in field.Options)
-                                {
-                                    <option value="@option" selected="@(string.Equals(value, option, StringComparison.Ordinal))">@option</option>
-                                }
-                            </select>
-                            break;
-
-                        case FormFieldType.Checkbox:
-                            <div class="field__check">
-                                <input type="checkbox"
-                                       id="@field.Name"
-                                       name="@field.Name"
-                                       value="true"
-                                       checked="@Model.Values.ContainsKey(field.Name)"
-                                       aria-describedby="@describedBy"
-                                       disabled="@field.ReadOnly" />
-                                <label for="@field.Name">
+                            <td class="score-table__question">
+                                <label class="score-table__label" for="@field.Name">
                                     @field.Label
                                     @if (field.Required)
                                     {
                                         <span class="field__required" aria-hidden="true">*</span>
                                     }
                                 </label>
-                            </div>
-                            break;
 
-                        case FormFieldType.Number:
-                            <label class="field__label" for="@field.Name">
-                                @field.Label
-                                @if (field.Required)
+                                @if (field.MaxMarks is { } maxMarks)
                                 {
-                                    <span class="field__required" aria-hidden="true">*</span>
+                                    <span class="score-table__hint">(Max Marks: @Marks(maxMarks))</span>
                                 }
-                            </label>
-                            <span class="field__hint">Decimals are accepted, for example 4.75.</span>
-                            @* step="any" so a decimal total is accepted, not just a whole number. *@
-                            <input type="number"
-                                   step="any"
-                                   class="@controlClass"
-                                   id="@field.Name"
-                                   name="@field.Name"
-                                   value="@value"
-                                   aria-describedby="@describedBy"
-                                   disabled="@field.ReadOnly" />
-                            break;
-
-                        default:
-                            <label class="field__label" for="@field.Name">
-                                @field.Label
-                                @if (field.Required)
+                                else if (field.ReadOnly)
                                 {
-                                    <span class="field__required" aria-hidden="true">*</span>
+                                    <span class="score-table__hint">Read-only, supplied by the server.</span>
                                 }
-                            </label>
-                            <input type="@InputType(field.Type)"
-                                   class="@controlClass"
-                                   id="@field.Name"
-                                   name="@field.Name"
-                                   value="@value"
-                                   maxlength="@field.MaxLength"
-                                   aria-describedby="@describedBy"
-                                   disabled="@field.ReadOnly" />
-                            break;
-                    }
+                            </td>
 
-                    @if (field.ReadOnly)
-                    {
-                        <span class="field__hint">Read-only, supplied by the server.</span>
-                    }
+                            <td class="score-table__marks">
+                                @if (field.MaxMarks is { } marks)
+                                {
+                                    @Marks(marks)
+                                }
+                                else
+                                {
+                                    <span class="score-table__dash">—</span>
+                                }
+                            </td>
 
-                    @if (Model.Errors.TryGetValue(field.Name, out var messages))
-                    {
-                        <span class="field__error" id="@(field.Name)-error">@string.Join(" ", messages)</span>
+                            <td class="score-table__answer">
+                                @switch (field.Type)
+                                {
+                                    case FormFieldType.Proof:
+                                        <div class="proof" id="@field.Name">
+                                            @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
+                                            {
+                                                <label class="proof__drop" for="@(field.Name)_file">
+                                                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 9l5-5 5 5M12 4v12" />
+                                                    </svg>
+                                                    <span>Attach Files</span>
+                                                    <input type="file"
+                                                           class="proof__file"
+                                                           id="@(field.Name)_file"
+                                                           name="@(field.Name)_file"
+                                                           disabled="@field.ReadOnly" />
+                                                </label>
+                                            }
+
+                                            @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
+                                            {
+                                                <div class="proof__link">
+                                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                                                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                        <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+                                                        <path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+                                                    </svg>
+                                                    <input type="url"
+                                                           class="@controlClass"
+                                                           id="@(field.Name)_url"
+                                                           name="@(field.Name)_url"
+                                                           value="@Model.Values.GetValueOrDefault($"{field.Name}_url")"
+                                                           placeholder="https://example.com"
+                                                           aria-describedby="@describedBy"
+                                                           disabled="@field.ReadOnly" />
+                                                </div>
+                                            }
+                                        </div>
+                                        break;
+
+                                    case FormFieldType.TextArea:
+                                        <div class="counter">
+                                            <textarea class="@controlClass"
+                                                      id="@field.Name"
+                                                      name="@field.Name"
+                                                      maxlength="@field.MaxLength"
+                                                      rows="3"
+                                                      aria-describedby="@describedBy"
+                                                      disabled="@field.ReadOnly">@value</textarea>
+                                            @if (field.MaxLength is { } maxLength)
+                                            {
+                                                <span class="counter__hint">
+                                                    <span data-counter-for="@field.Name">@(value?.Length ?? 0)</span> / @maxLength
+                                                </span>
+                                            }
+                                        </div>
+                                        break;
+
+                                    case FormFieldType.Select:
+                                        <select class="@controlClass"
+                                                id="@field.Name"
+                                                name="@field.Name"
+                                                aria-describedby="@describedBy"
+                                                disabled="@field.ReadOnly">
+                                            <option value="">Select&hellip;</option>
+                                            @foreach (var option in field.Options)
+                                            {
+                                                <option value="@option" selected="@(string.Equals(value, option, StringComparison.Ordinal))">@option</option>
+                                            }
+                                        </select>
+                                        break;
+
+                                    case FormFieldType.Checkbox:
+                                        <div class="field__check">
+                                            <input type="checkbox"
+                                                   id="@field.Name"
+                                                   name="@field.Name"
+                                                   value="true"
+                                                   checked="@Model.Values.ContainsKey(field.Name)"
+                                                   aria-describedby="@describedBy"
+                                                   disabled="@field.ReadOnly" />
+                                            <label for="@field.Name">Yes</label>
+                                        </div>
+                                        break;
+
+                                    case FormFieldType.Number:
+                                        @* step="any" so a decimal score is accepted, not just a whole number. *@
+                                        <input type="number"
+                                               step="any"
+                                               min="0"
+                                               max="@(field.MaxMarks?.ToString("0.##", CultureInfo.InvariantCulture))"
+                                               class="@(isScore ? "field__control field__control--score" : controlClass)"
+                                               id="@field.Name"
+                                               name="@field.Name"
+                                               value="@value"
+                                               data-score="@(isScore ? "true" : null)"
+                                               aria-describedby="@describedBy"
+                                               disabled="@field.ReadOnly" />
+                                        break;
+
+                                    default:
+                                        <input type="@InputType(field.Type)"
+                                               class="@controlClass"
+                                               id="@field.Name"
+                                               name="@field.Name"
+                                               value="@value"
+                                               maxlength="@field.MaxLength"
+                                               aria-describedby="@describedBy"
+                                               disabled="@field.ReadOnly" />
+                                        break;
+                                }
+
+                                @if (Model.Errors.TryGetValue(field.Name, out var messages))
+                                {
+                                    <span class="field__error" id="@(field.Name)-error">@string.Join(" ", messages)</span>
+                                }
+                            </td>
+                        </tr>
                     }
-                </div>
-            }
-        </fieldset>
+                </tbody>
+            </table>
+        </section>
     }
 
-    <div class="form-actions">
-        <button type="submit" class="button" disabled="@(!signedIn)">Submit</button>
+    @if (totalMarks > 0m)
+    {
+        <div class="total-bar" data-score-max="@totalMarks.ToString("0.##", CultureInfo.InvariantCulture)">
+            <span class="total-bar__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="2" width="16" height="20" rx="2" />
+                    <path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15h.01M8 19h8" />
+                </svg>
+            </span>
+            <span class="total-bar__label">Total</span>
+            <span class="total-bar__marks">@Marks(totalMarks)</span>
+            <span class="total-bar__score">
+                <span data-score-total>0</span> / @Marks(totalMarks)
+                <span class="total-bar__percent">(<span data-score-percent>0</span>%)</span>
+            </span>
+        </div>
+    }
 
-        @if (!signedIn)
-        {
-            <p class="form-actions__note">Sign in to enable submission.</p>
-        }
-        else
-        {
-            <p class="form-actions__note">Your answers are validated against version @Model.Template.Version of this form.</p>
-        }
+    <div class="form-actions form-actions--bar">
+        <a class="button button--outline" href="/forms">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+            </svg>
+            Previous
+        </a>
+
+        <button type="submit" class="button button--submit" disabled="@(!signedIn)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
+            </svg>
+            Submit Assessment
+        </button>
     </div>
+
+    @if (!signedIn)
+    {
+        <p class="form-actions__note">Sign in to enable submission.</p>
+    }
 </form>
+
+<script>
+    // Progressive enhancement: keep the running total in step with the score inputs. Without this the
+    // page still submits correctly; the total simply stays at its server-rendered value.
+    (function () {
+        var scores = document.querySelectorAll('[data-score]');
+        var total = document.querySelector('[data-score-total]');
+        var percent = document.querySelector('[data-score-percent]');
+        var bar = document.querySelector('[data-score-max]');
+
+        if (!scores.length || !total || !percent || !bar) {
+            return;
+        }
+
+        var max = Number(bar.getAttribute('data-score-max')) || 0;
+
+        function recalculate() {
+            var sum = 0;
+
+            scores.forEach(function (input) {
+                var value = Number(input.value);
+                if (!isNaN(value) && value > 0) {
+                    sum += value;
+                }
+            });
+
+            total.textContent = sum.toLocaleString(undefined, { maximumFractionDigits: 2 });
+            percent.textContent = max > 0 ? Math.round((sum / max) * 100) : 0;
+        }
+
+        scores.forEach(function (input) {
+            input.addEventListener('input', recalculate);
+        });
+
+        recalculate();
+    })();
+
+    // Character counters under each comment box.
+    document.querySelectorAll('[data-counter-for]').forEach(function (hint) {
+        var field = document.getElementById(hint.getAttribute('data-counter-for'));
+
+        if (!field) {
+            return;
+        }
+
+        function update() {
+            hint.textContent = field.value.length;
+        }
+
+        field.addEventListener('input', update);
+        update();
+    });
+</script>

@@ -56,7 +56,7 @@ public sealed class FormViewTests(PmsApiFactory factory)
 
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Matches("<legend[^>]*>Employee Information</legend>", html);
+        Assert.Contains("Employee Information", html, StringComparison.Ordinal);
         Assert.Matches("<select[^>]*id=\"performanceRating\"", html);
 
         foreach (var option in new[] { "1", "2", "3", "4", "5" })
