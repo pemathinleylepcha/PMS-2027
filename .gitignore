@@ -496,3 +496,32 @@ web/*.tsbuildinfo
 # modified by, and the original window title), which is not wanted in a public
 # repository. Keep the converted Markdown in Docs/ and the .docx local.
 *.docx
+
+# ---------------------------------------------------------------------------
+# PMS-2027 — SQL and database artefacts
+# ---------------------------------------------------------------------------
+# SQL scripts and embedded-SQL source files. A *.sql.cs file is compiled C#, but
+# it carries schema, table and column names and sometimes literal credentials or
+# connection strings, so it stays out of the repository by default. A file that
+# genuinely belongs in source control is added deliberately with `git add -f`
+# after it has been reviewed for secrets.
+*.sql
+*.sql.cs
+*.dacpac
+*.bacpac
+*.bak
+
+# ---------------------------------------------------------------------------
+# PMS-2027 — key material and local secret stores
+# ---------------------------------------------------------------------------
+*.p12
+*.key
+*.pem
+*.jks
+*.keystore
+*.snk
+id_rsa
+id_ed25519
+secrets.json
+*.secrets.json
+
