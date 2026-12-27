@@ -178,6 +178,72 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
     }
 
     /// <summary>
+    /// Walks down from one person and returns every descendant. The visited set keeps a legacy cycle from
+    /// looping forever, matching the guard the tree builder uses.
+    /// </summary>
+    public async Task<IReadOnlyList<UserProfile>> SubtreeAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var all = await users.ListAsync(cancellationToken).ConfigureAwait(false);
+
+        var byManager = all
+            .Where(user => user.ReportsToUserId is not null)
+            .GroupBy(user => user.ReportsToUserId!.Value)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+
+        var found = new List<User>();
+        var seen = new HashSet<Guid> { userId };
+        var queue = new Queue<Guid>();
+        queue.Enqueue(userId);
+
+        while (queue.Count > 0)
+        {
+            if (!byManager.TryGetValue(queue.Dequeue(), out var reports))
+            {
+                continue;
+            }
+
+            foreach (var report in reports)
+            {
+                if (!seen.Add(report.Id))
+                {
+                    continue;
+                }
+
+                found.Add(report);
+                queue.Enqueue(report.Id);
+            }
+        }
+
+        return [.. found.OrderBy(user => user.FullName, StringComparer.OrdinalIgnoreCase).Select(ToProfile)];
+    }
+
+    public async Task<UserStats> StatsAsync(CancellationToken cancellationToken)
+    {
+        var all = await users.ListAsync(cancellationToken).ConfigureAwait(false);
+
+        var byRole = PmsRoles.All.ToDictionary(
+            role => role,
+            role => all.Count(user => user.HasRole(role)),
+            StringComparer.Ordinal);
+
+        var byDepartment = all
+            .GroupBy(user => string.IsNullOrWhiteSpace(user.Department) ? "Unassigned" : user.Department, StringComparer.Ordinal)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
+        return new UserStats(
+            all.Count,
+            all.Count(user => user.IsActive),
+            all.Count(user => !user.IsActive),
+            all.Count(user => user.ReportsToUserId is not null),
+            all.Count(user => user.ReportsToUserId is null),
+            all.Count(user => user.EmailVerifiedAt is not null),
+            all.Count(user => user.LastLoginAt is null),
+            byRole,
+            byDepartment);
+    }
+
+    /// <summary>
     /// Builds the tree from a flat list. A user whose manager is missing becomes a root, so a deleted
     /// manager cannot make a subtree disappear from the report.
     /// </summary>

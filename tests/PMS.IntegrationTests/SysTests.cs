@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using PMS.Application.Seeding;
 
 namespace PMS.IntegrationTests;
 
@@ -65,7 +66,7 @@ public sealed class SysTests(PmsApiFactory factory)
 
         Assert.NotNull(first);
         Assert.Equal(0, first.UsersCreated);
-        Assert.Equal(6, first.UsersSkipped);
+        Assert.Equal(SeedData.Users.Count, first.UsersSkipped);
     }
 
     [Fact]

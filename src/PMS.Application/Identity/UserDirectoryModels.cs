@@ -118,3 +118,18 @@ public sealed record OrgNode(
     string Department,
     IReadOnlyList<string> Roles,
     IReadOnlyList<OrgNode> Reports);
+
+/// <summary>
+/// Directory-wide counts. Roles are keyed by role name and departments by department name, both ordered
+/// so a dashboard renders the same way on every call.
+/// </summary>
+public sealed record UserStats(
+    int Total,
+    int Active,
+    int Inactive,
+    int WithManager,
+    int WithoutManager,
+    int EmailVerified,
+    int NeverSignedIn,
+    IReadOnlyDictionary<string, int> ByRole,
+    IReadOnlyDictionary<string, int> ByDepartment);

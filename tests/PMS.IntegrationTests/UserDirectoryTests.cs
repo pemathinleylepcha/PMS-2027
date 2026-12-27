@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using PMS.Application.Seeding;
 
 namespace PMS.IntegrationTests;
 
@@ -326,8 +327,94 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
         Assert.Contains("AppraiserUserId", problem.GetProperty("errors").GetRawText(), StringComparison.Ordinal);    }
 
     [Fact]
-    public async Task The_role_catalogue_lists_every_known_role()
+    public async Task Stats_are_restricted_to_the_oversight_roles()
     {
+        using var client = factory.CreateClient();
+        var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
+
+        using var forbidden = await TestApi.SendAsync(client, facultyToken, HttpMethod.Get, "/api/users/stats");
+
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var hrToken = await TestApi.SignInAsync(factory, client, "hr@pms.local");
+
+        var stats = await TestApi.GetAsync<StatsDto>(client, hrToken, "/api/users/stats");
+
+        Assert.NotNull(stats);
+        Assert.Equal(SeedData.Users.Count, stats.Total);
+
+        // The six demo accounts sit alongside the bulk population, so Faculty, Hr, Administrator and
+        // ViceChancellor each carry one extra.
+        Assert.Equal(101, stats.ByRole["Faculty"]);
+        Assert.Equal(50, stats.ByRole["Appraiser"]);
+        Assert.Equal(10, stats.ByRole["Reviewer"]);
+        Assert.Equal(10, stats.ByRole["Hr"]);
+        Assert.Equal(2, stats.ByRole["Administrator"]);
+        Assert.Equal(3, stats.ByRole["ViceChancellor"]);
+    }
+
+    [Fact]
+    public async Task A_reviewer_and_a_vice_chancellor_can_read_the_stats()
+    {
+        using var client = factory.CreateClient();
+
+        foreach (var email in new[] { "reviewer1@pms.local", "vc1@pms.local" })
+        {
+            var token = await TestApi.SignInAsync(factory, client, email);
+
+            using var response = await TestApi.SendAsync(client, token, HttpMethod.Get, "/api/users/stats");
+
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task An_appraiser_sees_every_subordinate_through_me_team()
+    {
+        using var client = factory.CreateClient();
+        var token = await TestApi.SignInAsync(factory, client, "appraiser1@pms.local");
+
+        var team = await TestApi.GetAsync<UserDto[]>(client, token, "/api/users/me/team");
+
+        Assert.NotNull(team);
+        Assert.Equal(2, team.Length);
+        Assert.All(team, member => Assert.Equal("Faculty", Assert.Single(member.Roles)));
+        Assert.All(team, member => Assert.NotNull(member.ReportsToUserId));
+        Assert.Single(team.Select(member => member.ReportsToUserId).Distinct());
+    }
+
+    [Fact]
+    public async Task A_reviewer_sees_the_whole_branch_below_them()
+    {
+        using var client = factory.CreateClient();
+        var token = await TestApi.SignInAsync(factory, client, "reviewer1@pms.local");
+
+        var team = await TestApi.GetAsync<UserDto[]>(client, token, "/api/users/me/team");
+
+        Assert.NotNull(team);
+
+        // Five appraisers, each with two faculty.
+        Assert.Equal(15, team.Length);
+        Assert.Equal(5, team.Count(member => member.Roles.Contains("Appraiser", StringComparer.Ordinal)));
+        Assert.Equal(10, team.Count(member => member.Roles.Contains("Faculty", StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Me_returns_the_callers_own_profile()
+    {
+        using var client = factory.CreateClient();
+        var token = await TestApi.SignInAsync(factory, client, "faculty1@pms.local");
+
+        var me = await TestApi.GetAsync<UserDto>(client, token, "/api/users/me");
+
+        Assert.NotNull(me);
+        Assert.Equal("faculty1@pms.local", me.Email);
+        Assert.Equal("SMU-FA001", me.EmployeeNumber);
+        Assert.Equal("appraisal-teaching-only", me.AssignedFormKey);
+    }
+
+    [Fact]
+    public async Task The_role_catalogue_lists_every_known_role()    {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
 
@@ -393,4 +480,15 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
         string Department,
         string[] Roles,
         OrgNodeDto[] Reports);
+
+    private sealed record StatsDto(
+        int Total,
+        int Active,
+        int Inactive,
+        int WithManager,
+        int WithoutManager,
+        int EmailVerified,
+        int NeverSignedIn,
+        Dictionary<string, int> ByRole,
+        Dictionary<string, int> ByDepartment);
 }

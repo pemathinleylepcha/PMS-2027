@@ -28,4 +28,13 @@ public interface IUserDirectory
 
     /// <summary>The people who report directly to <paramref name="userId"/>.</summary>
     Task<IReadOnlyList<UserProfile>> DirectReportsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Everyone below <paramref name="userId"/> at any depth, so a head of department sees the whole
+    /// branch rather than only the first level.
+    /// </summary>
+    Task<IReadOnlyList<UserProfile>> SubtreeAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Directory-wide counts, for the administration and oversight dashboards.</summary>
+    Task<UserStats> StatsAsync(CancellationToken cancellationToken);
 }

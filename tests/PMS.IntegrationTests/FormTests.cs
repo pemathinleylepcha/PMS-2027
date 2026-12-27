@@ -57,6 +57,22 @@ public sealed class FormTests(PmsApiFactory factory)
     }
 
     [Fact]
+    public async Task An_hr_officer_can_create_a_template()
+    {
+        using var client = factory.CreateClient();
+        var token = await TestApi.SignInAsync(factory, client, "hr@pms.local");
+
+        var created = await TestApi.PostAsync<TemplateDto>(
+            client,
+            token,
+            "/api/forms/templates",
+            CreateBody());
+
+        Assert.NotNull(created);
+        Assert.Equal("Employee Review", created.Title);
+    }
+
+    [Fact]
     public async Task Template_lifecycle_publishes_and_archives()
     {
         using var client = factory.CreateClient();

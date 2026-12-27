@@ -35,7 +35,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<FormTemplateSummaryResponse>>> ListTemplatesAsync(
         CancellationToken cancellationToken)
     {
-        var includeUnpublished = User.IsInRole(PmsRoles.Administrator);
+        var includeUnpublished = CanAuthorForms();
         var templates = await forms.ListTemplatesAsync(includeUnpublished, cancellationToken).ConfigureAwait(false);
 
         return Ok(templates.Select(ToResponse).ToArray());
@@ -56,7 +56,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
-        if (result.Value.Status != nameof(FormTemplateStatus.Published) && !User.IsInRole(PmsRoles.Administrator))
+        if (result.Value.Status != nameof(FormTemplateStatus.Published) && !CanAuthorForms())
         {
             return NotFound();
         }
@@ -66,7 +66,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
 
     /// <summary>Creates a draft template. The schema is validated before anything is stored.</summary>
     [HttpPost("templates")]
-    [Authorize(Roles = PmsRoles.Administrator)]
+    [Authorize(Roles = FormAuthorRoles)]
     [ProducesResponseType<FormTemplateResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -102,7 +102,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
 
     /// <summary>Replaces the content of a draft template. Published templates are immutable.</summary>
     [HttpPut("templates/{id:guid}")]
-    [Authorize(Roles = PmsRoles.Administrator)]
+    [Authorize(Roles = FormAuthorRoles)]
     [ProducesResponseType<FormTemplateResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -134,7 +134,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
 
     /// <summary>Publishes a draft so it accepts submissions.</summary>
     [HttpPost("templates/{id:guid}/publish")]
-    [Authorize(Roles = PmsRoles.Administrator)]
+    [Authorize(Roles = FormAuthorRoles)]
     [ProducesResponseType<FormTemplateResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -151,7 +151,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
 
     /// <summary>Archives a template so it stops accepting submissions.</summary>
     [HttpPost("templates/{id:guid}/archive")]
-    [Authorize(Roles = PmsRoles.Administrator)]
+    [Authorize(Roles = FormAuthorRoles)]
     [ProducesResponseType<FormTemplateResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
@@ -206,7 +206,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<FormSubmissionResponse>>> ListSubmissionsAsync(
         CancellationToken cancellationToken)
     {
-        var isAdministrator = User.IsInRole(PmsRoles.Administrator);
+        var isAdministrator = CanAuthorForms();
         var userId = User.GetUserId();
 
         if (!isAdministrator && userId is null)
@@ -236,7 +236,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
-        if (!User.IsInRole(PmsRoles.Administrator) && result.Value.SubmittedByUserId != User.GetUserId())
+        if (!CanAuthorForms() && result.Value.SubmittedByUserId != User.GetUserId())
         {
             return NotFound();
         }
@@ -303,7 +303,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
-        if (!User.IsInRole(PmsRoles.Administrator) && result.Value.UploadedByUserId != User.GetUserId())
+        if (!CanAuthorForms() && result.Value.UploadedByUserId != User.GetUserId())
         {
             return NotFound();
         }
@@ -324,7 +324,7 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
-        if (!User.IsInRole(PmsRoles.Administrator) && result.Value.Detail.UploadedByUserId != User.GetUserId())
+        if (!CanAuthorForms() && result.Value.Detail.UploadedByUserId != User.GetUserId())
         {
             await result.Value.Content.DisposeAsync().ConfigureAwait(false);
 
@@ -419,4 +419,11 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             upload.UploadedByUserId,
             upload.UploadedByEmail,
             upload.UploadedAt);
+
+    /// <summary>Roles that may author, publish and archive templates, and see every submission.</summary>
+    private const string FormAuthorRoles = PmsRoles.Administrator + "," + PmsRoles.Hr;
+
+    /// <summary>True when the caller may author forms and read submissions they do not own.</summary>
+    private bool CanAuthorForms() =>
+        User.IsInRole(PmsRoles.Administrator) || User.IsInRole(PmsRoles.Hr);
 }

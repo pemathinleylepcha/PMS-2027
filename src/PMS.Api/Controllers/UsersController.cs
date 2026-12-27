@@ -1,3 +1,5 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PMS.Api.Contracts.Users;
@@ -163,6 +165,75 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
     [HttpGet("roles")]
     [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
     public ActionResult<IReadOnlyList<string>> Roles() => Ok(PmsRoles.All);
+
+    /// <summary>
+    /// Directory-wide counts. Restricted to the roles that oversee the institution rather than one
+    /// department, so a head of department uses <c>me/team</c> instead.
+    /// </summary>
+    [HttpGet("stats")]
+    [Authorize(Roles = StatsRoles)]
+    [ProducesResponseType<UserStatsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<UserStatsResponse>> StatsAsync(CancellationToken cancellationToken)
+    {
+        var stats = await directory.StatsAsync(cancellationToken).ConfigureAwait(false);
+
+        return Ok(new UserStatsResponse(
+            stats.Total,
+            stats.Active,
+            stats.Inactive,
+            stats.WithManager,
+            stats.WithoutManager,
+            stats.EmailVerified,
+            stats.NeverSignedIn,
+            stats.ByRole,
+            stats.ByDepartment));
+    }
+
+    /// <summary>
+    /// Everyone below the caller at any depth. This is how a head of department sees their subordinates
+    /// without needing the administrator role, and it works for a reviewer or vice chancellor too.
+    /// </summary>
+    [HttpGet("me/team")]
+    [ProducesResponseType<IReadOnlyList<UserResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<UserResponse>>> MyTeamAsync(CancellationToken cancellationToken)
+    {
+        if (CurrentUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var team = await directory.SubtreeAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        return Ok(team.Select(ToResponse).ToArray());
+    }
+
+    /// <summary>The caller's own profile, so a client does not have to know its id.</summary>
+    [HttpGet("me")]
+    [ProducesResponseType<UserResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<UserResponse>> MeAsync(CancellationToken cancellationToken)
+    {
+        if (CurrentUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        var result = await directory.GetAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        return result.Succeeded && result.Value is not null
+            ? Ok(ToResponse(result.Value))
+            : Failure(result);
+    }
+
+    /// <summary>Roles allowed to read the directory-wide counts.</summary>
+    private const string StatsRoles =
+        PmsRoles.Hr + "," + PmsRoles.Administrator + "," + PmsRoles.Reviewer + "," + PmsRoles.ViceChancellor;
+
+    /// <summary>Reads the subject claim the token service writes, which holds the user id.</summary>
+    private Guid? CurrentUserId() =>
+        Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var id) ? id : null;
 
     private ObjectResult Failure<T>(UserResult<T> result)
         where T : class

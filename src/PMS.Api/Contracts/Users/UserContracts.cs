@@ -75,3 +75,15 @@ public sealed record OrgNodeResponse(
     string Department,
     IReadOnlyList<string> Roles,
     IReadOnlyList<OrgNodeResponse> Reports);
+
+/// <summary>Directory-wide counts for the oversight dashboards.</summary>
+public sealed record UserStatsResponse(
+    int Total,
+    int Active,
+    int Inactive,
+    int WithManager,
+    int WithoutManager,
+    int EmailVerified,
+    int NeverSignedIn,
+    IReadOnlyDictionary<string, int> ByRole,
+    IReadOnlyDictionary<string, int> ByDepartment);
