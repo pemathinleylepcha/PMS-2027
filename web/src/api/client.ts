@@ -395,6 +395,9 @@ export const verifyEmailLink = (token: string) =>
 
 export const getMe = () => request<CurrentUser>('/api/auth/me')
 
+export const cookieSignOut = () =>
+  request<void>('/api/auth/cookie/sign-out', { method: 'POST', auth: false })
+
 export const logout = (refreshToken: string) =>
   request<void>('/api/auth/logout', {
     method: 'POST',

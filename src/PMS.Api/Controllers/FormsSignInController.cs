@@ -1,4 +1,3 @@
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -90,21 +89,7 @@ public sealed class FormsSignInController(IAuthService auth) : Controller
     /// Builds the cookie principal with the same claim names the bearer token uses, so
     /// <see cref="ClaimsPrincipalExtensions"/> reads either kind of principal unchanged.
     /// </summary>
-    private static ClaimsPrincipal ToPrincipal(AuthenticatedUser user)
-    {
-        var claims = new List<Claim>
-        {
-            new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
-            new(JwtRegisteredClaimNames.Email, user.Email),
-            new("name", user.DisplayName),
-            new("sid", user.SessionId.ToString())
-        };
-
-        claims.AddRange(user.Roles.Select(role => new Claim("role", role)));
-
-        return new ClaimsPrincipal(
-            new ClaimsIdentity(claims, PmsCookieDefaults.Scheme, "name", "role"));
-    }
+    private static ClaimsPrincipal ToPrincipal(AuthenticatedUser user) => PmsCookiePrincipal.Create(user);
 
     /// <summary>Only a local path is accepted, so the link cannot bounce the browser to another site.</summary>
     private static string SafeReturnUrl(string? returnUrl) =>

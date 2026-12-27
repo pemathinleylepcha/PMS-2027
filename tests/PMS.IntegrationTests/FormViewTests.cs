@@ -47,8 +47,11 @@ public sealed class FormViewTests(PmsApiFactory factory)
     [Fact]
     public async Task Details_renders_every_field_of_the_schema()
     {
+        using var author = factory.CreateClient();
+        var template = await CreatePublishedAsync(author);
+
+        // A separate client, so the page is fetched without the cookie that publishing left behind.
         using var client = factory.CreateClient();
-        var template = await CreatePublishedAsync(client);
 
         using var response = await client.GetAsync(new Uri($"/forms/{template.Id}", UriKind.Relative));
 

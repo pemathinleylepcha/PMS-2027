@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
+  cookieSignOut,
   getMe,
   logout as apiLogout,
   startEmailLogin,
@@ -10,17 +11,13 @@ import { AuthContext, type AuthState, type AuthValue } from './context'
 import { clearSession, readSession, writeSession } from './session'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(() =>
-    readSession() ? { status: 'loading' } : { status: 'signed-out' },
-  )
+  const [state, setState] = useState<AuthState>({ status: 'loading' })
 
   useEffect(() => {
-    if (!readSession()) {
-      return
-    }
-
     let cancelled = false
 
+    // A stored bearer pair is not the only way in: the sign-in link also sets a cookie, and cookies
+    // ignore the port, so a session started on the API origin is visible to the Vite origin too.
     getMe()
       .then((user) => {
         if (!cancelled) {
@@ -63,6 +60,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // A revoked or expired refresh token still ends the local session.
       }
+    }
+
+    try {
+      await cookieSignOut()
+    } catch {
+      // Clearing the local session is enough if the cookie endpoint is unreachable.
     }
 
     clearSession()

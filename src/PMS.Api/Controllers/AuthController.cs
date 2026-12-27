@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -62,6 +63,13 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
         {
             return Failure(result.Failure!);
         }
+
+        // The same link signs the browser in for the server-rendered pages, so a user who lands on
+        // the SPA and one who lands on /forms both end up authenticated.
+        await HttpContext.SignInAsync(
+            PmsCookieDefaults.Scheme,
+            PmsCookiePrincipal.Create(result.User!),
+            new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
 
         return Ok(new LoginResponse(ToTokens(result.Tokens!), ToUser(result.User!)));
     }
@@ -128,6 +136,17 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
         ArgumentNullException.ThrowIfNull(request);
 
         await auth.LogoutAsync(request.RefreshToken, cancellationToken).ConfigureAwait(false);
+
+        return NoContent();
+    }
+
+    /// <summary>Clears the browser cookie issued by the sign-in link. Safe to call when none exists.</summary>
+    [HttpPost("cookie/sign-out")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> CookieSignOutAsync()
+    {
+        await HttpContext.SignOutAsync(PmsCookieDefaults.Scheme).ConfigureAwait(false);
 
         return NoContent();
     }

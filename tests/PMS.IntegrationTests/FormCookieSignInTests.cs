@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -286,6 +287,45 @@ public sealed partial class FormCookieSignInTests(PmsApiFactory factory)
         Assert.NotNull(published);
 
         return published;
+    }
+
+    [Fact]
+    public async Task The_json_verify_endpoint_also_issues_the_cookie()
+    {
+        using var client = factory.CreateClient();
+
+        using var start = await client.PostAsJsonAsync(
+            new Uri("/api/auth/email/start", UriKind.Relative),
+            new { email = "admin@pms.local" });
+
+        start.EnsureSuccessStatusCode();
+
+        var sent = factory.Emails.LastFor("admin@pms.local");
+
+        Assert.NotNull(sent);
+
+        const string marker = "token=";
+        var index = sent.PlainTextBody.IndexOf(marker, StringComparison.Ordinal);
+
+        Assert.True(index >= 0, $"No token in the sign-in link: {sent.PlainTextBody}");
+
+        var token = Uri.UnescapeDataString(
+            sent.PlainTextBody[(index + marker.Length)..].Split('\n', '\r')[0].Trim());
+
+        using var verify = await client.PostAsJsonAsync(
+            new Uri("/api/auth/email/verify", UriKind.Relative),
+            new { token });
+
+        Assert.Equal(HttpStatusCode.OK, verify.StatusCode);
+
+        // No bearer token on this call: the cookie the verify response set has to carry it.
+        using var me = await client.GetAsync(new Uri("/api/auth/me", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+
+        var body = await me.Content.ReadAsStringAsync();
+
+        Assert.Contains("admin@pms.local", body, StringComparison.Ordinal);
     }
 
     private static JsonElement Parse()

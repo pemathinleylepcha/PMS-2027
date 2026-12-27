@@ -162,9 +162,16 @@ once `npm run build` has run: `/dashboard`, `/admin` and `/sign-in` return the s
 `http://localhost:5278`, while `/api/*` keeps its JSON 404 (401 when anonymous). `Spa:Root` overrides
 the folder. Without a build the fallback is skipped and `/` redirects to Scalar in Development.
 
-`Auth:MagicLinkBaseUrl` decides where the emailed link lands: `appsettings.json` points at
-`http://localhost:5173/auth/verify` (React), while `appsettings.Development.json` points at
-`http://localhost:5278/forms/sign-in/complete` (Razor). Set the one you want to exercise.
+`Auth:MagicLinkBaseUrl` decides where the emailed link lands. Both point at the SPA's `/auth/verify`
+route — `appsettings.json` at `http://localhost:5173/auth/verify` (Vite) and
+`appsettings.Development.json` at `http://localhost:5278/auth/verify` (API origin). The link must land
+on the SPA, not on the Razor page: `POST /api/auth/email/verify` is what stores the bearer pair the
+React app reads.
+
+That same call also sets the `PmsCookie`, so one link signs the browser in for both surfaces. Cookies
+ignore the port, so a session started on `:5278` is also visible to `:5173`; the app calls
+`GET /api/auth/me` on load and adopts a cookie session when no bearer pair is stored. Signing out
+clears both (`POST /api/auth/logout` and `POST /api/auth/cookie/sign-out`).
 
 Vite's SPA fallback serves `index.html` for deep links, so `/auth/verify` works on a hard reload. The
 API does the same for its own origin, so a production reverse proxy only has to forward to the API.
