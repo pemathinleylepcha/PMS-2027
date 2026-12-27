@@ -137,10 +137,19 @@ try {
 
     if (-not $NoBuild) {
         Write-Step 'Building PMS.sln'
-        & dotnet build (Join-Path $repoRoot 'PMS.sln') --nologo -v q
+        # Build from the repository root: global.json is resolved from the working directory, so
+        # building from elsewhere silently picks a different SDK and its analyzers.
+        Push-Location $repoRoot
 
-        if ($LASTEXITCODE -ne 0) {
-            throw "dotnet build failed with exit code $LASTEXITCODE"
+        try {
+            & dotnet build 'PMS.sln' --nologo -v q
+
+            if ($LASTEXITCODE -ne 0) {
+                throw "dotnet build failed with exit code $LASTEXITCODE"
+            }
+        }
+        finally {
+            Pop-Location
         }
 
         Write-Ok 'Build succeeded'
@@ -156,7 +165,11 @@ try {
     )
 
     Write-Step "Starting API on http://localhost:$Port"
-    $apiProcess = Start-Process -FilePath 'dotnet' -ArgumentList $apiArguments -PassThru -NoNewWindow
+    $apiProcess = Start-Process -FilePath 'dotnet' `
+        -ArgumentList $apiArguments `
+        -WorkingDirectory $repoRoot `
+        -PassThru `
+        -NoNewWindow
 
     if (-not (Wait-ForHttp -Url "http://localhost:$Port/health/live" -Label 'API')) {
         throw 'The API did not become live.'

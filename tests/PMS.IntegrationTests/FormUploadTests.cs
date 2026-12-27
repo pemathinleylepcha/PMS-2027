@@ -204,7 +204,7 @@ public sealed class FormUploadTests(PmsApiFactory factory)
                 key = $"proof-{Guid.CreateVersion7():N}",
                 title = "Proof form",
                 description = string.Empty,
-                schema = JsonDocument.Parse(SchemaJson).RootElement.Clone()
+                schema = JsonElement.Parse(SchemaJson)
             });
 
         Assert.NotNull(created);

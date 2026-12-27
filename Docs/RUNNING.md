@@ -154,6 +154,7 @@ run. Install Node 22+ first.
 | `/health/ready` always 503 | LocalDB is broken here: `sqllocaldb start MSSQLLocalDB` fails with "Unexpected error occurred inside a LocalDB instance API method call" | Expected; use `/health/live` |
 | `Author identity unknown` on commit | No global git identity on this machine | Set repo-locally; commits also need `git -c commit.gpgsign=false` |
 | `bash` in PowerShell says "no installed distributions" | PowerShell resolves `bash` to the WSL launcher | Use `& "C:\Program Files\Git\bin\bash.exe" script.sh` |
+| `error CA2026` or other analyzer errors that CI does not show | `global.json` is resolved from the working directory, so building from outside the repo picks the newest SDK (11.0.100 here) and its analyzers | Build from the repo root; both run scripts now do |
 
 ## Verified on 2026-12-27
 

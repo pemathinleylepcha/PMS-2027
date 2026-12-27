@@ -37,6 +37,10 @@ log_dir="$repo_root/.run"
 api_log="$log_dir/api.log"
 web_log="$log_dir/vite.log"
 
+# global.json is resolved from the working directory, so every dotnet call must run from the repo
+# root. Building from elsewhere silently picks a different SDK and its analyzers.
+cd "$repo_root"
+
 api_pid=""
 web_pid=""
 
