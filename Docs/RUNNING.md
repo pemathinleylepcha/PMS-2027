@@ -142,8 +142,26 @@ cd web && npm run lint                   # oxlint
 cd web && npm run build                  # tsc -b && vite build
 ```
 
-**Not verified here:** Node.js is not installed on this machine, so these three commands could not be
-run. Install Node 22+ first.
+Node 26.15.1 / npm 11.21.3 are installed here; lint reports 0 warnings and the build passes.
+
+The React app is the primary UI. It signs in with the same passwordless flow as the API and keeps the
+bearer pair in `localStorage`, refreshing it once on a 401.
+
+| Route | Page |
+|---|---|
+| `/sign-in` | Email entry; `POST /api/auth/email/start` |
+| `/auth/verify?token=...` | Exchanges the emailed token via `POST /api/auth/email/verify` |
+| `/dashboard` | Identity, counts, recent submissions, workflow states |
+| `/forms` | Published templates |
+| `/forms/{id}` | Renders the template schema, scores marks, submits |
+| `/submissions`, `/submissions/{id}` | Own submissions and their answers |
+
+`Auth:MagicLinkBaseUrl` decides where the emailed link lands: `appsettings.json` points at
+`http://localhost:5173/auth/verify` (React), while `appsettings.Development.json` points at
+`http://localhost:5278/forms/sign-in/complete` (Razor). Set the one you want to exercise.
+
+Vite's SPA fallback serves `index.html` for deep links, so `/auth/verify` works on a hard reload. A
+production reverse proxy must do the same.
 
 ## Known local problems
 
@@ -167,7 +185,7 @@ run. Install Node 22+ first.
 | `/` | 302 → `/scalar/v1` |
 | `/api/forms/templates` unauthenticated | 401 |
 | `/health/ready` | 503 — correct, no database |
-| `node --version`, `npm --version` | Not found — frontend commands not run |
+| `node --version`, `npm --version` | Node 26.15.1, npm 11.21.3 |
 
 ## Verified on 2026-12-27 (run scripts)
 
@@ -180,3 +198,19 @@ run. Install Node 22+ first.
 | `.\scripts\run.ps1 -Port 5302 -WebPort 5177` | Same six results |
 | Ctrl+C / task stop | both ports free, no `PMS.Api.exe`, no `node.exe` |
 | Logs | `.run/api.log` and `.run/vite.log` written, `.run/` ignored by git |
+
+## Verified on 2026-12-27 (React UI)
+
+Driven with agent-browser against Edge, API on 5278 and Vite on 5173.
+
+| Check | Result |
+|---|---|
+| `/sign-in` | Renders; submitting `faculty@pms.local` shows "Check your inbox" |
+| `/auth/verify?token=...` | Token exchanged, redirected to `/dashboard` |
+| `/dashboard` | Identity, 10 available forms, workflow table |
+| `/forms` | 10 published templates listed |
+| `/forms/{id}` | 5 sections, marks, weightages, total 115, all inputs render |
+| Submit | Navigated to `/submissions/{id}`; answers persisted (7 answers) |
+| `/submissions` | Lists the submission with version and timestamp |
+| `npm run lint` | 0 warnings, 0 errors |
+| `npm run build` | Passes |

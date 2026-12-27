@@ -1,126 +1,80 @@
-import { useEffect, useState } from 'react'
-import {
-  getAppraisalStates,
-  getSystemInfo,
-  type AppraisalState,
-  type SystemInfo,
-} from './api/client'
+import type { ReactNode } from 'react'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/context'
+import { Layout } from './components/Layout'
+import { Redirect } from './components/Redirect'
+import { DashboardPage } from './pages/DashboardPage'
+import { FormFillPage } from './pages/FormFillPage'
+import { FormsPage } from './pages/FormsPage'
+import { SignInPage } from './pages/SignInPage'
+import { SubmissionDetailPage } from './pages/SubmissionDetailPage'
+import { SubmissionsPage } from './pages/SubmissionsPage'
+import { VerifyPage } from './pages/VerifyPage'
+import { usePathname } from './router'
 import './App.css'
 
-type Loadable<T> =
-  | { state: 'loading' }
-  | { state: 'ready'; data: T }
-  | { state: 'error'; message: string }
+const idPattern = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
+
+function Routes() {
+  const { state } = useAuth()
+  const pathname = usePathname()
+
+  if (state.status === 'loading') {
+    return (
+      <div className="auth">
+        <section className="auth__card">
+          <p className="muted" role="status">
+            Restoring your session...
+          </p>
+        </section>
+      </div>
+    )
+  }
+
+  if (pathname === '/auth/verify') {
+    return <VerifyPage />
+  }
+
+  if (state.status === 'signed-out') {
+    return pathname === '/sign-in' ? <SignInPage /> : <Redirect to="/sign-in" />
+  }
+
+  if (pathname === '/' || pathname === '/sign-in') {
+    return <Redirect to="/dashboard" />
+  }
+
+  const formMatch = pathname.match(/^\/forms\/([^/]+)$/)
+  const submissionMatch = pathname.match(/^\/submissions\/([^/]+)$/)
+
+  let page: ReactNode
+
+  if (pathname === '/dashboard') {
+    page = <DashboardPage />
+  } else if (pathname === '/forms') {
+    page = <FormsPage />
+  } else if (formMatch && idPattern.test(formMatch[1])) {
+    page = <FormFillPage templateId={formMatch[1]} />
+  } else if (pathname === '/submissions') {
+    page = <SubmissionsPage />
+  } else if (submissionMatch && idPattern.test(submissionMatch[1])) {
+    page = <SubmissionDetailPage submissionId={submissionMatch[1]} />
+  } else {
+    page = (
+      <section className="panel">
+        <h1>Page not found</h1>
+        <p className="muted">There is nothing at {pathname}.</p>
+      </section>
+    )
+  }
+
+  return <Layout>{page}</Layout>
+}
 
 function App() {
-  const [info, setInfo] = useState<Loadable<SystemInfo>>({ state: 'loading' })
-  const [states, setStates] = useState<Loadable<AppraisalState[]>>({
-    state: 'loading',
-  })
-
-  useEffect(() => {
-    let cancelled = false
-
-    getSystemInfo()
-      .then((data) => !cancelled && setInfo({ state: 'ready', data }))
-      .catch(
-        (error: unknown) =>
-          !cancelled &&
-          setInfo({
-            state: 'error',
-            message: error instanceof Error ? error.message : 'Unknown error',
-          }),
-      )
-
-    getAppraisalStates()
-      .then((data) => !cancelled && setStates({ state: 'ready', data }))
-      .catch(
-        (error: unknown) =>
-          !cancelled &&
-          setStates({
-            state: 'error',
-            message: error instanceof Error ? error.message : 'Unknown error',
-          }),
-      )
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
   return (
-    <main className="shell">
-      <header className="masthead">
-        <h1>PMS-2027</h1>
-        <p>Faculty performance management · dynamic form platform</p>
-      </header>
-
-      <section className="panel" aria-labelledby="api-heading">
-        <h2 id="api-heading">API status</h2>
-        {info.state === 'loading' && <p className="muted">Contacting API…</p>}
-        {info.state === 'error' && (
-          <p className="error">API unreachable — {info.message}</p>
-        )}
-        {info.state === 'ready' && (
-          <dl className="facts">
-            <div>
-              <dt>Service</dt>
-              <dd>{info.data.name}</dd>
-            </div>
-            <div>
-              <dt>Version</dt>
-              <dd>{info.data.version}</dd>
-            </div>
-            <div>
-              <dt>Environment</dt>
-              <dd>{info.data.environment}</dd>
-            </div>
-            <div>
-              <dt>Server time (UTC)</dt>
-              <dd>{new Date(info.data.serverTimeUtc).toISOString()}</dd>
-            </div>
-          </dl>
-        )}
-      </section>
-
-      <section className="panel" aria-labelledby="workflow-heading">
-        <h2 id="workflow-heading">Appraisal workflow</h2>
-        <p className="muted">
-          Served by the API so the UI never duplicates the state machine.
-        </p>
-        {states.state === 'loading' && <p className="muted">Loading states…</p>}
-        {states.state === 'error' && (
-          <p className="error">Could not load states — {states.message}</p>
-        )}
-        {states.state === 'ready' && (
-          <table className="states">
-            <thead>
-              <tr>
-                <th scope="col">State</th>
-                <th scope="col">Allowed next</th>
-              </tr>
-            </thead>
-            <tbody>
-              {states.data.map((state) => (
-                <tr key={state.status}>
-                  <th scope="row">
-                    {state.status}
-                    {state.isTerminal && <span className="tag">terminal</span>}
-                  </th>
-                  <td>
-                    {state.nextStates.length > 0 ? (
-                      state.nextStates.join(' · ')
-                    ) : (
-                      <span className="muted">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </main>
+    <AuthProvider>
+      <Routes />
+    </AuthProvider>
   )
 }
 
