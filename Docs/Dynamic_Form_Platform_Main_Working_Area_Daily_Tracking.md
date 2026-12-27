@@ -693,4 +693,65 @@ Human lead / Backend / Frontend / QA
 
 ---
 
+### Daily Log – `2026-12-26`
+
+**Daily objective:**  
+Continue the forms skeleton in Domain and API with no frontend: give the server-rendered pages a real
+browser session and a working submission, so a form can be filled in and stored without the React app.
+
+**Planned focus / phase:**  
+Phase 5 — JSON dynamic form engine and template resolution; Phase 3 — authentication.
+
+**Available engineering time:**  
+`not recorded`
+
+**Workers assigned:**  
+Human lead / Backend / QA
+
+| Task ID | Objective / Task | Owner / Worker | Est. Hours | Status | Acceptance / Evidence |
+|---|---|---|---:|---|---|
+| D-001 | Cookie scheme `PmsCookie` beside bearer auth, without changing API 401 behaviour | Backend | 2 | DONE | `PmsSmart` policy scheme is the default authenticate scheme; `DefaultChallengeScheme` stays `JwtBearer`. Live: `/api/forms/templates` and an unmatched route both 401 |
+| D-002 | Browser sign-in reusing the passwordless link | Backend | 2 | DONE | `GET/POST /forms/sign-in`, `GET /forms/sign-in/complete`, `POST /forms/sign-out`; cookie carries `sub`/`email`/`name`/`role`/`sid` |
+| D-003 | `POST /forms/{id}` submission with antiforgery and per-field errors | Backend | 3 | DONE | Validated through `IFormService`; redirects to `/forms/submissions/{id}`; rejected answers re-render with errors and typed values |
+| D-004 | Tests for the cookie flow | QA | 2 | DONE | 9 new integration tests in `FormCookieSignInTests`; suite 100 passed, 0 failed |
+
+**Completed today**
+- [x] `PmsCookieDefaults` and the cookie registration in `AuthenticationSetup`.
+- [x] `FormsSignInController` with the address form, sent page, complete endpoint and sign-out.
+- [x] `FormAnswerReader` mapping posted HTML to the answer object the schema validates.
+- [x] `FormTemplateView.Errors`/`Values` so a rejected form comes back filled in.
+- [x] Views `FormsSignIn/{Index,Sent,Failed}` and `FormsView/Submission`, plus the layout's sign-in state.
+- [x] `Auth:MagicLinkBaseUrl` in `appsettings.Development.json` points at the skeleton complete endpoint.
+
+**Tests run / results**
+- [x] `dotnet build PMS.sln` → 0 warnings, 0 errors.
+- [x] `dotnet test PMS.sln` → 100 passed, 0 failed (34 unit, 66 integration).
+- [x] Live smoke test on `http://localhost:5278`: sign-in page 200, link emailed, complete 302 with
+      `pms.auth`, submit button enabled, `POST /forms/{id}` 302 to the confirmation, answer shown,
+      submission visible to an administrator through `/api/forms/submissions`.
+
+**Issues / blockers**
+- [x] `SameSiteMode` was ambiguous between `Microsoft.Net.Http.Headers` and `Microsoft.AspNetCore.Http`;
+      the header namespace is now qualified at the one use.
+- [x] `CA1859` on `IDictionary` parameters in `FormAnswerReader`; narrowed to `Dictionary`.
+- [x] `FormViewTests` asserted `<button type="submit" disabled>`; Razor renders `disabled="disabled"`.
+
+**Decisions made**
+- [x] The cookie is a second scheme, not a replacement: bearer stays the challenge scheme so API clients
+      keep 401 semantics, and the policy scheme selects per request.
+- [x] `GET /forms/{id}` stays anonymous; only submitting needs a session, which keeps published
+      templates as public as the API already makes them.
+- [x] Antiforgery is enforced on both POST endpoints rather than relying on `SameSite` alone.
+
+**Carry forward**
+- [ ] Template versioning: create version 2 from a published template without touching version 1.
+- [ ] Conditional visibility and layout/grouping rules in `FormSchema`.
+- [ ] Node.js is still absent, so `web/` cannot build; the React sign-in page is untested.
+
+**Actual hours:** `not recorded`  
+**Daily completion:** `100%` of the planned tasks  
+**Review / sign-off:** `TBD`
+
+---
+
 *End of working document. Keep this file as the project's evolving source of truth; update status, decisions, test evidence, and estimates as implementation progresses.*

@@ -9,6 +9,19 @@
     <header>
         <nav>
             <a href="/forms">Forms</a>
+
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <span>@User.FindFirst("email")?.Value</span>
+                <form method="post" action="/forms/sign-out">
+                    @Html.AntiForgeryToken()
+                    <button type="submit">Sign out</button>
+                </form>
+            }
+            else
+            {
+                <a href="/forms/sign-in">Sign in</a>
+            }
         </nav>
     </header>
     <main>

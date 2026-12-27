@@ -66,7 +66,7 @@ public sealed class FormViewTests(PmsApiFactory factory)
 
         Assert.Contains("<textarea id=\"remarks\"", html, StringComparison.Ordinal);
         Assert.Contains("disabled=\"disabled\"", html, StringComparison.Ordinal);
-        Assert.Contains("<button type=\"submit\" disabled>", html, StringComparison.Ordinal);
+        Assert.Contains("<button type=\"submit\" disabled=\"disabled\">", html, StringComparison.Ordinal);
     }
 
     [Fact]

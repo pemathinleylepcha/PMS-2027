@@ -1,0 +1,38 @@
+@model FormSubmissionView
+@{
+    ViewData["Title"] = "Submission received";
+}
+
+<h1>Submission received</h1>
+
+<p>
+    @Model.Submission.TemplateKey &middot; version @Model.Submission.TemplateVersion &middot;
+    submitted @Model.Submission.SubmittedAt by @Model.Submission.SubmittedByEmail
+</p>
+
+@if (Model.Schema is null)
+{
+    <p>The template configuration is no longer available, so the answers cannot be labelled.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr>
+                <th>Field</th>
+                <th>Answer</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var field in Model.Schema.Fields)
+            {
+                <tr>
+                    <td>@field.Label</td>
+                    <td>@Model.Submission.DataJson</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<p><a href="/forms">Back to forms</a></p>

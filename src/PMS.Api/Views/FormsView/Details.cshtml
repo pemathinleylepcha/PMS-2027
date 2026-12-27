@@ -1,6 +1,10 @@
 @model FormTemplateView
 @{
     ViewData["Title"] = Model.Template.Title;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var hasUpload = Model.Schema.Fields.Any(
+        field => field.Type == FormFieldType.Proof
+            && field.ProofModes.Contains("upload", StringComparer.Ordinal));
 }
 
 @functions {
@@ -24,8 +28,16 @@
     Key @Model.Template.Key &middot; version @Model.Template.Version &middot; @Model.Template.Status
 </p>
 
-@* Skeleton only: the POST handler is not implemented, so the submit button stays disabled. *@
-<form method="post">
+@if (!signedIn)
+{
+    <p>
+        <a href="/forms/sign-in?returnUrl=/forms/@Model.Template.Id">Sign in</a> to submit this form.
+    </p>
+}
+
+<form method="post" action="/forms/@Model.Template.Id" enctype="@(hasUpload ? "multipart/form-data" : "application/x-www-form-urlencoded")">
+    @Html.AntiForgeryToken()
+
     @foreach (var formSection in Model.Schema.Sections)
     {
         <fieldset>
@@ -33,36 +45,38 @@
 
             @foreach (var field in formSection.Fields)
             {
+                var value = Model.Values.GetValueOrDefault(field.Name);
+
                 <p>
                     <label for="@field.Name">@field.Label</label>
 
                     @switch (field.Type)
                     {
                         case FormFieldType.TextArea:
-                            <textarea id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly"></textarea>
+                            <textarea id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly">@value</textarea>
                             break;
                         case FormFieldType.Select:
                             <select id="@field.Name" name="@field.Name" disabled="@field.ReadOnly">
-                                <option value="">Select…</option>
+                                <option value="">Select...</option>
                                 @foreach (var option in field.Options)
                                 {
-                                    <option value="@option">@option</option>
+                                    <option value="@option" selected="@(string.Equals(value, option, StringComparison.Ordinal))">@option</option>
                                 }
                             </select>
                             break;
                         case FormFieldType.Checkbox:
-                            <input type="checkbox" id="@field.Name" name="@field.Name" disabled="@field.ReadOnly" />
+                            <input type="checkbox" id="@field.Name" name="@field.Name" value="true" checked="@Model.Values.ContainsKey(field.Name)" disabled="@field.ReadOnly" />
                             break;
                         case FormFieldType.Number:
                             @* step="any" so a decimal total is accepted, not just a whole number. *@
-                            <input type="number" step="any" id="@field.Name" name="@field.Name" disabled="@field.ReadOnly" />
+                            <input type="number" step="any" id="@field.Name" name="@field.Name" value="@value" disabled="@field.ReadOnly" />
                             break;
                         case FormFieldType.Proof:
                             @* Either a link or a file, never both: the answer is one object with a kind. *@
                             <span id="@field.Name">
                                 @if (field.ProofModes.Contains("link", StringComparer.Ordinal))
                                 {
-                                    <input type="url" name="@(field.Name)_url" placeholder="https://reference" disabled="@field.ReadOnly" />
+                                    <input type="url" name="@(field.Name)_url" value="@Model.Values.GetValueOrDefault($"{field.Name}_url")" placeholder="https://reference" disabled="@field.ReadOnly" />
                                 }
                                 @if (field.ProofModes.Contains("upload", StringComparer.Ordinal))
                                 {
@@ -71,7 +85,7 @@
                             </span>
                             break;
                         default:
-                            <input type="@InputType(field.Type)" id="@field.Name" name="@field.Name" maxlength="@field.MaxLength" disabled="@field.ReadOnly" />
+                            <input type="@InputType(field.Type)" id="@field.Name" name="@field.Name" value="@value" maxlength="@field.MaxLength" disabled="@field.ReadOnly" />
                             break;
                     }
 
@@ -84,10 +98,15 @@
                     {
                         <span>read-only, supplied by the server</span>
                     }
+
+                    @if (Model.Errors.TryGetValue(field.Name, out var messages))
+                    {
+                        <span>@string.Join(" ", messages)</span>
+                    }
                 </p>
             }
         </fieldset>
     }
 
-    <button type="submit" disabled>Submit</button>
+    <button type="submit" disabled="@(!signedIn)">Submit</button>
 </form>

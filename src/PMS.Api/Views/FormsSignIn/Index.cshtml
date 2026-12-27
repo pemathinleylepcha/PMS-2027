@@ -1,0 +1,24 @@
+@model FormsSignInView
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<h1>Sign in</h1>
+
+<p>PMS signs you in with a single-use link. Enter the address your account uses and open the link we send.</p>
+
+<form method="post" action="/forms/sign-in">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+
+    <p>
+        <label for="email">Email</label>
+        <input type="email" id="email" name="email" required autocomplete="email" />
+        @if (ViewData.ModelState["email"]?.Errors.Count > 0)
+        {
+            <span>@ViewData.ModelState["email"]!.Errors[0].ErrorMessage</span>
+        }
+    </p>
+
+    <button type="submit">Send sign-in link</button>
+</form>

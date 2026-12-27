@@ -1,0 +1,10 @@
+@model FormsSignInFailedView
+@{
+    ViewData["Title"] = "Sign-in link not accepted";
+}
+
+<h1>Sign-in link not accepted</h1>
+
+<p>@Model.Message</p>
+
+<p><a href="/forms/sign-in">Request a new link</a></p>

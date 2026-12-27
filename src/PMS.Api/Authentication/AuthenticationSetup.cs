@@ -1,17 +1,26 @@
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using PMS.Application.Identity;
 using PMS.Infrastructure.Authentication;
 
 namespace PMS.Api.Authentication;
 
 /// <summary>
-/// Wires bearer authentication and the deny-by-default authorisation policy.
+/// Wires bearer authentication, the browser cookie and the deny-by-default authorisation policy.
 /// </summary>
 public static class AuthenticationSetup
 {
+    /// <summary>
+    /// Scheme that picks a handler per request: a bearer token when the request carries one, the cookie
+    /// otherwise. It is the default authenticate scheme, so <c>HttpContext.User</c> is populated for a
+    /// browser page as well as for an API call.
+    /// </summary>
+    private const string SmartScheme = "PmsSmart";
+
     public static IServiceCollection AddPmsJwtAuthentication(
         this IServiceCollection services,
         IConfiguration configuration,
@@ -22,6 +31,7 @@ public static class AuthenticationSetup
         ArgumentNullException.ThrowIfNull(environment);
 
         var jwt = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
+        var auth = configuration.GetSection(AuthOptions.SectionName).Get<AuthOptions>() ?? new AuthOptions();
 
         // Local development has no secret store. Mint an ephemeral key instead of committing one, and
         // accept that tokens stop validating on restart — the intended development behaviour.
@@ -44,7 +54,21 @@ public static class AuthenticationSetup
         }
 
         services
-            .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+            .AddAuthentication(options =>
+            {
+                // Authenticate through the selector, but challenge with bearer so an unauthenticated API
+                // call still answers 401 instead of redirecting to the sign-in page.
+                options.DefaultScheme = SmartScheme;
+                options.DefaultAuthenticateScheme = SmartScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            })
+            .AddPolicyScheme(SmartScheme, SmartScheme, options =>
+            {
+                options.ForwardDefaultSelector = context =>
+                    context.Request.Headers.ContainsKey(Microsoft.Net.Http.Headers.HeaderNames.Authorization)
+                        ? JwtBearerDefaults.AuthenticationScheme
+                        : PmsCookieDefaults.Scheme;
+            })
             .AddJwtBearer(options =>
             {
                 options.MapInboundClaims = false;
@@ -63,6 +87,20 @@ public static class AuthenticationSetup
                     NameClaimType = "name",
                     RoleClaimType = "role"
                 };
+            })
+            // Browser pages only. Never the default challenge scheme, so an unauthenticated API call
+            // still answers 401 rather than redirecting to the sign-in page.
+            .AddCookie(PmsCookieDefaults.Scheme, options =>
+            {
+                options.Cookie.Name = PmsCookieDefaults.CookieName;
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Lax;
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+                options.LoginPath = PmsCookieDefaults.SignInPath;
+                options.LogoutPath = PmsCookieDefaults.SignOutPath;
+                options.AccessDeniedPath = PmsCookieDefaults.SignInPath;
+                options.ExpireTimeSpan = auth.SessionLifetime;
+                options.SlidingExpiration = false;
             });
 
         services.AddAuthorization(options =>
