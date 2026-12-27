@@ -1,0 +1,120 @@
+namespace PMS.Application.Identity;
+
+/// <summary>Why a directory operation did not succeed. Mapped to a status code by the API.</summary>
+public enum UserFailureReason
+{
+    NotFound = 0,
+    Conflict = 1,
+    InvalidProfile = 2,
+    InvalidHierarchy = 3
+}
+
+/// <summary>
+/// Outcome of a directory operation: either a value or a failure with a message and, for validation
+/// failures, per-field errors keyed by the request property name.
+/// </summary>
+public sealed class UserResult<T>
+    where T : class
+{
+    public UserResult(T value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        Value = value;
+    }
+
+    public UserResult(UserFailureReason failure, string message, IReadOnlyDictionary<string, string[]>? errors = null)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        Failure = failure;
+        Message = message;
+        Errors = errors;
+    }
+
+    public T? Value { get; }
+
+    public UserFailureReason? Failure { get; }
+
+    public string? Message { get; }
+
+    public IReadOnlyDictionary<string, string[]>? Errors { get; }
+
+    public bool Succeeded => Failure is null;
+}
+
+/// <summary>
+/// Everything the directory knows about one person, including the hierarchy links and the appraisal
+/// assignment. Names are split so a report can print them in order.
+/// </summary>
+public sealed record UserProfile(
+    Guid Id,
+    string Email,
+    string DisplayName,
+    string FirstName,
+    string MiddleName,
+    string LastName,
+    string FullName,
+    string EmployeeNumber,
+    string Department,
+    string Designation,
+    string Phone,
+    string? PhotoPath,
+    Guid? ReportsToUserId,
+    Guid? AppraiserUserId,
+    Guid? ReviewerUserId,
+    string? AssignedFormKey,
+    string? MarkingDataPath,
+    bool IsActive,
+    IReadOnlyList<string> Roles,
+    DateTimeOffset? EmailVerifiedAt,
+    DateTimeOffset? LastLoginAt,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ModifiedAt);
+
+/// <summary>Creates a person. Email is the natural key and cannot be changed afterwards.</summary>
+public sealed record CreateUserCommand(
+    string Email,
+    string FirstName,
+    string MiddleName,
+    string LastName,
+    string EmployeeNumber,
+    string Department,
+    string Designation,
+    string Phone,
+    string? PhotoPath,
+    Guid? ReportsToUserId,
+    Guid? AppraiserUserId,
+    Guid? ReviewerUserId,
+    string? AssignedFormKey,
+    string? MarkingDataPath,
+    bool IsActive,
+    IReadOnlyList<string> Roles);
+
+/// <summary>Replaces the editable parts of a person. Email is immutable, so it is absent by design.</summary>
+public sealed record UpdateUserCommand(
+    string FirstName,
+    string MiddleName,
+    string LastName,
+    string EmployeeNumber,
+    string Department,
+    string Designation,
+    string Phone,
+    string? PhotoPath,
+    Guid? ReportsToUserId,
+    Guid? AppraiserUserId,
+    Guid? ReviewerUserId,
+    string? AssignedFormKey,
+    string? MarkingDataPath,
+    bool IsActive,
+    IReadOnlyList<string> Roles);
+
+/// <summary>One node of the reporting tree, with the people who report to it.</summary>
+public sealed record OrgNode(
+    Guid Id,
+    string FullName,
+    string Email,
+    string Designation,
+    string Department,
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<OrgNode> Reports);

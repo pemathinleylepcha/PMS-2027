@@ -7,6 +7,8 @@ namespace PMS.Domain.Identity;
 public static class PmsRoles
 {
     public const string Faculty = "Faculty";
+    public const string Appraiser = "Appraiser";
+    public const string Reviewer = "Reviewer";
     public const string Hod = "Hod";
     public const string Dean = "Dean";
     public const string Hr = "Hr";
@@ -17,6 +19,8 @@ public static class PmsRoles
     public static IReadOnlyList<string> All { get; } =
     [
         Faculty,
+        Appraiser,
+        Reviewer,
         Hod,
         Dean,
         Hr,

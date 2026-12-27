@@ -34,6 +34,7 @@ public static class DependencyInjection
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IFormService, FormService>();
+        services.AddScoped<IUserDirectory, UserDirectory>();
 
         return services;
     }
