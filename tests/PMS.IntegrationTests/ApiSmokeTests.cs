@@ -87,6 +87,32 @@ public sealed class ApiSmokeTests(PmsApiFactory factory)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Fact]
+    public async Task A_client_route_serves_the_spa_shell_without_a_token()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/dashboard", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("id=\"root\"", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_deep_client_route_serves_the_spa_shell_too()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/submissions/abc", UriKind.Relative));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+    }
+
     private async Task<string> SignInAsync(HttpClient client, string email)
     {
         using var start = await client.PostAsJsonAsync(

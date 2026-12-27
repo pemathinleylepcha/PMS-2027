@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.FileProviders;
 using PMS.Api.Authentication;
 using PMS.Api.Errors;
 using PMS.Api.Middleware;
@@ -74,12 +75,36 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 var app = builder.Build();
 
+// ---------------------------------------------------------------------------
+// Single-page app — the React build is served from the API origin so /dashboard,
+// /admin and /sign-in resolve without a separate dev server. The root defaults to
+// web/dist beside the solution and can be overridden with Spa:Root.
+// ---------------------------------------------------------------------------
+var spaRoot = builder.Configuration["Spa:Root"];
+
+if (string.IsNullOrWhiteSpace(spaRoot))
+{
+    spaRoot = Path.GetFullPath(
+        Path.Combine(builder.Environment.ContentRootPath, "..", "..", "web", "dist"));
+}
+
+var spaIndex = Path.Combine(spaRoot, "index.html");
+var spaAvailable = File.Exists(spaIndex);
+
 app.UseForwardedHeaders();
 app.UseMiddleware<CorrelationIdMiddleware>();
 
 // Static assets are served before routing and authorisation, so the console page itself is public
 // HTML. Every call it makes goes to /api/sys, which requires the Administrator role.
 app.UseStaticFiles();
+
+if (spaAvailable)
+{
+    var spaFiles = new PhysicalFileProvider(spaRoot);
+
+    app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = spaFiles });
+    app.UseStaticFiles(new StaticFileOptions { FileProvider = spaFiles });
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
@@ -97,11 +122,14 @@ if (app.Environment.IsDevelopment())
         .WithTitle("PMS-2027 API")
         .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient)).AllowAnonymous();
 
-    // Landing page for local development: the API has no UI of its own, so send
+    // Landing page for local development: without a SPA build the API has no UI of its own, so send
     // the browser straight to the Scalar reference instead of a bare 404.
-    app.MapGet("/", () => Results.Redirect("/scalar/v1"))
-        .AllowAnonymous()
-        .ExcludeFromDescription();
+    if (!spaAvailable)
+    {
+        app.MapGet("/", () => Results.Redirect("/scalar/v1"))
+            .AllowAnonymous()
+            .ExcludeFromDescription();
+    }
 
     await StartupDataSeeder
         .SeedAsync(app.Services, app.Configuration, app.Environment, app.Logger)
@@ -124,5 +152,38 @@ app.MapGet("/sys", () => Results.Redirect("/sys/index.html"))
     .ExcludeFromDescription();
 
 app.MapControllers();
+
+// Client-side routes fall through to the SPA shell so a deep link or a refresh on /dashboard or
+// /admin loads the app instead of a 401 from the deny-by-default fallback policy. API, health,
+// Scalar, the system console and the server-rendered forms keep their own 404.
+if (spaAvailable)
+{
+    app.MapFallback(async context =>
+    {
+        var path = context.Request.Path.Value ?? string.Empty;
+
+        if (path.StartsWith("/api", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/health", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/scalar", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/openapi", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/sys", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith("/forms", StringComparison.OrdinalIgnoreCase))
+        {
+            // Deny by default still holds outside the SPA: an unmatched API route challenges an
+            // anonymous caller and only reveals a 404 once the caller is authenticated.
+            var status = context.User.Identity?.IsAuthenticated == true
+                ? StatusCodes.Status404NotFound
+                : StatusCodes.Status401Unauthorized;
+
+            await Results.Problem(statusCode: status).ExecuteAsync(context).ConfigureAwait(false);
+
+            return;
+        }
+
+        context.Response.ContentType = "text/html; charset=utf-8";
+
+        await context.Response.SendFileAsync(spaIndex).ConfigureAwait(false);
+    }).AllowAnonymous().ExcludeFromDescription();
+}
 
 await app.RunAsync().ConfigureAwait(false);

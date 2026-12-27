@@ -30,6 +30,17 @@ public sealed class PmsApiFactory : WebApplicationFactory<Program>
         // Forms default to the in-memory store too, so the API tests need no database.
         builder.UseSetting("Forms:Provider", "InMemory");
 
+        // A SPA shell in a temp folder, so the client-route fallback is exercised deterministically
+        // instead of depending on whether a web build happens to exist beside the solution.
+        var spaRoot = Path.Combine(Path.GetTempPath(), $"pms-spa-{Guid.CreateVersion7():N}");
+
+        Directory.CreateDirectory(spaRoot);
+        File.WriteAllText(
+            Path.Combine(spaRoot, "index.html"),
+            "<!doctype html><html><body><div id=\"root\"></div></body></html>");
+
+        builder.UseSetting("Spa:Root", spaRoot);
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IEmailSender>();

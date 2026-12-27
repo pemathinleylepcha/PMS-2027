@@ -155,13 +155,19 @@ bearer pair in `localStorage`, refreshing it once on a 401.
 | `/forms` | Published templates |
 | `/forms/{id}` | Renders the template schema, scores marks, submits |
 | `/submissions`, `/submissions/{id}` | Own submissions and their answers |
+| `/admin` | Users, forms, campaigns and email automation (HR and Administrator only) |
+
+The API also serves the built SPA from `web/dist`, so the whole app works from the API origin alone
+once `npm run build` has run: `/dashboard`, `/admin` and `/sign-in` return the shell on
+`http://localhost:5278`, while `/api/*` keeps its JSON 404 (401 when anonymous). `Spa:Root` overrides
+the folder. Without a build the fallback is skipped and `/` redirects to Scalar in Development.
 
 `Auth:MagicLinkBaseUrl` decides where the emailed link lands: `appsettings.json` points at
 `http://localhost:5173/auth/verify` (React), while `appsettings.Development.json` points at
 `http://localhost:5278/forms/sign-in/complete` (Razor). Set the one you want to exercise.
 
-Vite's SPA fallback serves `index.html` for deep links, so `/auth/verify` works on a hard reload. A
-production reverse proxy must do the same.
+Vite's SPA fallback serves `index.html` for deep links, so `/auth/verify` works on a hard reload. The
+API does the same for its own origin, so a production reverse proxy only has to forward to the API.
 
 ## Known local problems
 
