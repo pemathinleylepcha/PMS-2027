@@ -15,6 +15,29 @@ could not run, that is stated rather than assumed.
 The API runs with no external dependencies in its default configuration: identity, forms and seeding
 all use in-memory stores.
 
+## One command
+
+`scripts/run.sh` (Git Bash) and `scripts/run.ps1` (PowerShell) start the API and the frontend together,
+wait until both answer, and stop both on Ctrl+C.
+
+```bash
+./scripts/run.sh                       # API 5278, Vite 5173
+./scripts/run.sh -p 5300 -w 5174       # different ports
+./scripts/run.sh --no-web              # API only
+./scripts/run.sh --no-seed --no-build  # skip seeding and the build
+```
+
+```powershell
+.\scripts\run.ps1
+.\scripts\run.ps1 -Port 5300 -WebPort 5174
+.\scripts\run.ps1 -NoWeb
+.\scripts\run.ps1 -NoSeed -NoBuild
+```
+
+Both scripts clear an orphaned `PMS.Api.exe` first, which is what otherwise fails the next build with
+`MSB3027`. Logs go to `.run/api.log` and `.run/vite.log`, and a failed start prints the tail of the
+relevant log instead of only reporting that it failed.
+
 ## Build
 
 ```bash
@@ -144,3 +167,15 @@ run. Install Node 22+ first.
 | `/api/forms/templates` unauthenticated | 401 |
 | `/health/ready` | 503 — correct, no database |
 | `node --version`, `npm --version` | Not found — frontend commands not run |
+
+## Verified on 2026-12-27 (run scripts)
+
+| Check | Result |
+|---|---|
+| `bash -n scripts/run.sh` | Syntax OK |
+| `run.ps1` parser check | Syntax OK |
+| `./scripts/run.sh --port 5298 --web-port 5174` | API live, Vite ready, both URLs printed |
+| `./scripts/run.sh` endpoints | `/health/live` 200, `/scalar/v1` 200, `/forms` 200, Vite 200, proxy `/api/system/info` 200, proxy `/api/forms/templates` 401 |
+| `.\scripts\run.ps1 -Port 5302 -WebPort 5177` | Same six results |
+| Ctrl+C / task stop | both ports free, no `PMS.Api.exe`, no `node.exe` |
+| Logs | `.run/api.log` and `.run/vite.log` written, `.run/` ignored by git |

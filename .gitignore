@@ -490,6 +490,12 @@ web/.env.*.local
 web/*.tsbuildinfo
 
 # ---------------------------------------------------------------------------
+# PMS-2027 — local run artefacts
+# ---------------------------------------------------------------------------
+# Logs written by scripts/run.sh and scripts/run.ps1.
+.run/
+
+# ---------------------------------------------------------------------------
 # PMS-2027 — source documents
 # ---------------------------------------------------------------------------
 # Word documents carry author metadata in docProps/core.xml (creator, last
