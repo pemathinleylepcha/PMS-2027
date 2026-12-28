@@ -9,6 +9,16 @@
 #
 # Ctrl+C stops both. Nothing is left running.
 
+# This script needs real bash: it uses BASH_SOURCE and pipefail. On Windows the `bash` on PATH can be
+# BusyBox ash, which rejects both with "bad substitution". Re-exec under Git Bash when that happens.
+if [ -z "${BASH_VERSION:-}" ]; then
+  for candidate in "/c/Program Files/Git/bin/bash.exe" "C:/Program Files/Git/bin/bash.exe"; do
+    if [ -x "$candidate" ]; then exec "$candidate" "$0" "$@"; fi
+  done
+  echo "This script needs bash. Install Git for Windows, or run it from Git Bash." >&2
+  exit 2
+fi
+
 set -euo pipefail
 
 port=5278
@@ -24,7 +34,7 @@ while [ $# -gt 0 ]; do
     --no-web) run_web=0; shift ;;
     --no-seed) run_seed=0; shift ;;
     --no-build) run_build=0; shift ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
