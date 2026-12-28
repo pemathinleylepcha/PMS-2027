@@ -117,6 +117,7 @@ export interface DirectoryUser {
   middleName: string
   lastName: string
   fullName: string
+  initials: string
   employeeNumber: string
   department: string
   designation: string
@@ -126,6 +127,7 @@ export interface DirectoryUser {
   appraiserUserId: string | null
   reviewerUserId: string | null
   assignedFormKey: string | null
+  assignedFormTemplateId: string | null
   markingDataPath: string | null
   isActive: boolean
   roles: string[]
@@ -161,9 +163,24 @@ export interface CreateUserBody {
   appraiserUserId: string | null
   reviewerUserId: string | null
   assignedFormKey: string | null
+  assignedFormTemplateId: string | null
   markingDataPath: string | null
   isActive: boolean
   roles: string[]
+}
+
+export interface AssignFormBody {
+  templateId: string | null
+  formKey: string | null
+  userIds: string[] | null
+  role: string | null
+  department: string | null
+}
+
+export interface AssignFormResult {
+  assigned: number
+  unchanged: number
+  matched: number
 }
 
 export type CampaignStatus = 'Draft' | 'Scheduled' | 'Running' | 'Completed' | 'Cancelled'
@@ -438,6 +455,9 @@ export const updateUser = (id: string, body: Omit<CreateUserBody, 'email'>) =>
   request<DirectoryUser>(`/api/users/${id}`, { method: 'PUT', body })
 
 export const deleteUser = (id: string) => request<void>(`/api/users/${id}`, { method: 'DELETE' })
+
+export const assignForm = (body: AssignFormBody) =>
+  request<AssignFormResult>('/api/users/assign-form', { method: 'POST', body })
 
 export const listCampaigns = () => request<Campaign[]>('/api/campaigns')
 

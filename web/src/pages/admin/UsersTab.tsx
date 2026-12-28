@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import {
+  assignForm,
   createUser,
   deleteUser,
   getUserStats,
   listRoles,
+  listTemplates,
   listUsers,
+  updateUser,
+  type AssignFormBody,
   type CreateUserBody,
   type DirectoryUser,
 } from '../../api/client'
@@ -24,12 +28,21 @@ const emptyForm = {
   roles: [] as string[],
 }
 
+const emptyAssign = {
+  templateId: '',
+  role: '',
+  department: '',
+}
+
 export function UsersTab({ canWrite }: { canWrite: boolean }) {
   const users = useAsync(listUsers, [])
   const stats = useAsync(getUserStats, [])
   const roles = useAsync(listRoles, [])
+  const templates = useAsync(listTemplates, [])
   const [search, setSearch] = useState('')
   const [form, setForm] = useState(emptyForm)
+  const [editing, setEditing] = useState<DirectoryUser | null>(null)
+  const [assign, setAssign] = useState(emptyAssign)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -80,6 +93,7 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
       appraiserUserId: null,
       reviewerUserId: null,
       assignedFormKey: null,
+      assignedFormTemplateId: null,
       markingDataPath: null,
       isActive: true,
       roles: form.roles,
@@ -98,8 +112,87 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
     }
   }
 
-  const onDelete = async (user: DirectoryUser) => {
-    if (!window.confirm(`Remove ${user.fullName} from the directory?`)) {
+  const onSaveEdit = async (event: React.FormEvent) => {
+    event.preventDefault()
+
+    if (!editing) {
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+
+    try {
+      const saved = await updateUser(editing.id, {
+        firstName: editing.firstName.trim(),
+        middleName: editing.middleName.trim() || null,
+        lastName: editing.lastName.trim(),
+        employeeNumber: editing.employeeNumber.trim() || null,
+        department: editing.department.trim() || null,
+        designation: editing.designation.trim() || null,
+        phone: editing.phone.trim() || null,
+        photoPath: editing.photoPath,
+        reportsToUserId: editing.reportsToUserId,
+        appraiserUserId: editing.appraiserUserId,
+        reviewerUserId: editing.reviewerUserId,
+        assignedFormKey: editing.assignedFormKey,
+        assignedFormTemplateId: editing.assignedFormTemplateId,
+        markingDataPath: editing.markingDataPath,
+        isActive: editing.isActive,
+        roles: editing.roles,
+      })
+
+      setMessage(`Saved ${saved.fullName}.`)
+      setEditing(null)
+      users.reload()
+      stats.reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save the person.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onAssign = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+
+    const template = templates.result.state === 'ready'
+      ? templates.result.data.find((item) => item.id === assign.templateId)
+      : undefined
+
+    if (!template) {
+      setError('Choose a form to assign.')
+      setBusy(false)
+      return
+    }
+
+    const body: AssignFormBody = {
+      templateId: template.id,
+      formKey: template.key,
+      userIds: null,
+      role: assign.role || null,
+      department: assign.department.trim() || null,
+    }
+
+    try {
+      const result = await assignForm(body)
+      setMessage(
+        `Assigned ${template.title} to ${result.assigned} of ${result.matched} matched people` +
+          (result.unchanged > 0 ? ` (${result.unchanged} already had it).` : '.'),
+      )
+      users.reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not assign the form.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onDelete = async (user: DirectoryUser) => {    if (!window.confirm(`Remove ${user.fullName} from the directory?`)) {
       return
     }
 
@@ -182,6 +275,7 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
                 <th scope="col">Employee no.</th>
                 <th scope="col">Department</th>
                 <th scope="col">Roles</th>
+                <th scope="col">Form</th>
                 <th scope="col">Last sign-in</th>
                 <th scope="col" />
               </tr>
@@ -190,6 +284,9 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
               {rows.slice(0, 200).map((user) => (
                 <tr key={user.id}>
                   <th scope="row">
+                    <span className="avatar" aria-hidden="true">
+                      {user.initials}
+                    </span>
                     {user.fullName}
                     <span className="admin-sub">{user.email}</span>
                   </th>
@@ -203,13 +300,25 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
                     ))}
                   </td>
                   <td>
+                    {user.assignedFormKey ? (
+                      <span className="tag tag--form">{user.assignedFormKey}</span>
+                    ) : (
+                      <span className="muted">—</span>
+                    )}
+                  </td>
+                  <td>
                     {user.lastLoginAt ? formatDateTime(user.lastLoginAt) : <span className="muted">Never</span>}
                   </td>
                   <td className="table__actions">
                     {canWrite && (
-                      <button type="button" className="link" onClick={() => void onDelete(user)}>
-                        Remove
-                      </button>
+                      <>
+                        <button type="button" className="link" onClick={() => setEditing({ ...user })}>
+                          Edit
+                        </button>
+                        <button type="button" className="link" onClick={() => void onDelete(user)}>
+                          Remove
+                        </button>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -219,6 +328,65 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
         )}
         {rows.length > 200 && <p className="muted">Showing the first 200 of {rows.length}. Narrow the search.</p>}
       </section>
+
+      {canWrite && (
+        <section className="panel" aria-labelledby="assign-form-heading">
+          <div className="panel__head">
+            <h2 id="assign-form-heading">Assign a form</h2>
+            <span className="muted">
+              Sets the form on everyone matching the filter. Leave both filters empty to assign to everyone.
+            </span>
+          </div>
+
+          <form className="admin-form" onSubmit={(event) => void onAssign(event)}>
+            <label className="field">
+              <span className="field__label">Form</span>
+              <select
+                required
+                value={assign.templateId}
+                onChange={(event) => setAssign({ ...assign, templateId: event.target.value })}
+              >
+                <option value="">Choose a form</option>
+                {templates.result.state === 'ready' &&
+                  templates.result.data.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.title} — {template.key} (v{template.version}, {template.status})
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">Role</span>
+              <select
+                value={assign.role}
+                onChange={(event) => setAssign({ ...assign, role: event.target.value })}
+              >
+                <option value="">Any role</option>
+                {roles.result.state === 'ready' &&
+                  roles.result.data.map((role) => (
+                    <option key={role} value={role}>
+                      {role}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">Department</span>
+              <input
+                value={assign.department}
+                placeholder="Any department"
+                onChange={(event) => setAssign({ ...assign, department: event.target.value })}
+              />
+            </label>
+
+            <div className="admin-form__actions">
+              <button type="submit" className="button" disabled={busy || assign.templateId === ''}>
+                {busy ? 'Assigning...' : 'Assign form'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
 
       {canWrite && (
         <section className="panel" aria-labelledby="create-user-heading">
@@ -322,6 +490,172 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
             <div className="admin-form__actions">
               <button type="submit" className="button" disabled={busy || form.roles.length === 0}>
                 {busy ? 'Creating...' : 'Create person'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      {editing && (
+        <section className="panel" aria-labelledby="edit-user-heading">
+          <div className="panel__head">
+            <h2 id="edit-user-heading">Edit {editing.fullName}</h2>
+            <span className="muted">{editing.email} — the email cannot be changed.</span>
+          </div>
+
+          <form className="admin-form" onSubmit={(event) => void onSaveEdit(event)}>
+            <label className="field">
+              <span className="field__label">First name</span>
+              <input
+                required
+                value={editing.firstName}
+                onChange={(event) => setEditing({ ...editing, firstName: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Middle name</span>
+              <input
+                value={editing.middleName}
+                onChange={(event) => setEditing({ ...editing, middleName: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Last name</span>
+              <input
+                required
+                value={editing.lastName}
+                onChange={(event) => setEditing({ ...editing, lastName: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Employee number</span>
+              <input
+                value={editing.employeeNumber}
+                onChange={(event) => setEditing({ ...editing, employeeNumber: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Department</span>
+              <input
+                value={editing.department}
+                onChange={(event) => setEditing({ ...editing, department: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Designation</span>
+              <input
+                value={editing.designation}
+                onChange={(event) => setEditing({ ...editing, designation: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Phone</span>
+              <input
+                value={editing.phone}
+                onChange={(event) => setEditing({ ...editing, phone: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Reports to</span>
+              <select
+                value={editing.reportsToUserId ?? ''}
+                onChange={(event) =>
+                  setEditing({ ...editing, reportsToUserId: event.target.value || null })
+                }
+              >
+                <option value="">Nobody (top of the tree)</option>
+                {users.result.state === 'ready' &&
+                  users.result.data
+                    .filter((user) => user.id !== editing.id)
+                    .map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.fullName} — {user.designation || user.email}
+                      </option>
+                    ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">Appraiser</span>
+              <select
+                value={editing.appraiserUserId ?? ''}
+                onChange={(event) =>
+                  setEditing({ ...editing, appraiserUserId: event.target.value || null })
+                }
+              >
+                <option value="">Not set</option>
+                {users.result.state === 'ready' &&
+                  users.result.data
+                    .filter((user) => user.id !== editing.id)
+                    .map((user) => (
+                      <option key={user.id} value={user.id}>
+                        {user.fullName} — {user.designation || user.email}
+                      </option>
+                    ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="field__label">Assigned form</span>
+              <select
+                value={editing.assignedFormTemplateId ?? ''}
+                onChange={(event) => {
+                  const chosen = templates.result.state === 'ready'
+                    ? templates.result.data.find((item) => item.id === event.target.value)
+                    : undefined
+
+                  setEditing({
+                    ...editing,
+                    assignedFormTemplateId: chosen?.id ?? null,
+                    assignedFormKey: chosen?.key ?? null,
+                  })
+                }}
+              >
+                <option value="">No form</option>
+                {templates.result.state === 'ready' &&
+                  templates.result.data.map((template) => (
+                    <option key={template.id} value={template.id}>
+                      {template.title} — {template.key}
+                    </option>
+                  ))}
+              </select>
+            </label>
+
+            <fieldset className="field admin-roles">
+              <legend className="field__label">Roles</legend>
+              {roles.result.state === 'ready' &&
+                roles.result.data.map((role) => (
+                  <label key={role} className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={editing.roles.includes(role)}
+                      onChange={() =>
+                        setEditing({
+                          ...editing,
+                          roles: editing.roles.includes(role)
+                            ? editing.roles.filter((item) => item !== role)
+                            : [...editing.roles, role],
+                        })
+                      }
+                    />
+                    <span>{role}</span>
+                  </label>
+                ))}
+            </fieldset>
+
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={editing.isActive}
+                onChange={(event) => setEditing({ ...editing, isActive: event.target.checked })}
+              />
+              <span>Active</span>
+            </label>
+
+            <div className="admin-form__actions">
+              <button type="submit" className="button" disabled={busy || editing.roles.length === 0}>
+                {busy ? 'Saving...' : 'Save changes'}
+              </button>
+              <button type="button" className="link" onClick={() => setEditing(null)}>
+                Cancel
               </button>
             </div>
           </form>

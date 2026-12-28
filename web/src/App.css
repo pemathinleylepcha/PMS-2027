@@ -310,6 +310,29 @@ input[type='checkbox'] {
   letter-spacing: 0.05em;
 }
 
+.tag--form {
+  background: #ecfdf5;
+  color: #047857;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-right: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}
+
 .badge {
   display: inline-block;
   padding: 0.15rem 0.55rem;
