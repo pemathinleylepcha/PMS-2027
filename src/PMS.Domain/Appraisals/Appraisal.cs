@@ -48,6 +48,11 @@ public sealed class Appraisal : Entity
 
     public DateTimeOffset? DecidedAt { get; set; }
 
+    /// <summary>The reviewer's note when settling a disputed appraisal.</summary>
+    public string? ReviewerComment { get; set; }
+
+    public DateTimeOffset? ReviewedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset? ModifiedAt { get; set; }
@@ -100,4 +105,37 @@ public sealed class Appraisal : Entity
 
     /// <summary>True while the appraisal is still open, so a duplicate can be refused.</summary>
     public bool IsOpen => !AppraisalWorkflow.IsTerminal(Status);
+
+    /// <summary>
+    /// Records the reviewer's resolution of a disputed appraisal, moving it on to
+    /// <see cref="AppraisalStatus.ForwardedToHr"/>. A rejection lands in
+    /// <see cref="AppraisalStatus.RejectedByFaculty"/>, so the reviewer's act is the Dean intervention
+    /// itself: the appraisal steps through <see cref="AppraisalStatus.DeanIntervention"/> first, which
+    /// keeps every move inside the state machine. Returns false when the appraisal is not awaiting a
+    /// reviewer, so an undisputed appraisal cannot be settled this way.
+    /// </summary>
+    public bool TryRecordReviewerDecision(string? comment, DateTimeOffset at)
+    {
+        if (Status == AppraisalStatus.RejectedByFaculty)
+        {
+            if (!AppraisalWorkflow.CanTransition(Status, AppraisalStatus.DeanIntervention))
+            {
+                return false;
+            }
+
+            Status = AppraisalStatus.DeanIntervention;
+        }
+
+        if (!AppraisalWorkflow.CanTransition(Status, AppraisalStatus.ForwardedToHr))
+        {
+            return false;
+        }
+
+        ReviewerComment = comment;
+        ReviewedAt = at;
+        Status = AppraisalStatus.ForwardedToHr;
+        ModifiedAt = at;
+
+        return true;
+    }
 }

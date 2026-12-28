@@ -19,6 +19,9 @@ public sealed record RecordDecisionRequest(
     [Required] string Decision,
     string? Comment);
 
+/// <summary>The reviewer's note when settling a disputed appraisal.</summary>
+public sealed record RecordReviewerDecisionRequest(string? Comment);
+
 /// <summary>An appraisal as it appears in a list.</summary>
 public sealed record AppraisalSummaryResponse(
     Guid Id,

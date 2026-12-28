@@ -223,7 +223,8 @@ public static class SeedData
                 "Head of Department",
                 $"SMU-AP{i.ToString("00", CultureInfo.InvariantCulture)}",
                 i,
-                reportsTo: $"reviewer{reviewer}@pms.local"));
+                reportsTo: $"reviewer{reviewer}@pms.local",
+                appraiser: $"reviewer{reviewer}@pms.local"));
         }
 
         for (var i = 1; i <= FacultyCount; i++)

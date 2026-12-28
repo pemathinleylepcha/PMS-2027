@@ -33,6 +33,14 @@ public interface IAppraisalService
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Records the reviewer's resolution of a disputed appraisal. Only the reviewer named on the
+    /// appraisal may call this, and only while it is in <c>DeanIntervention</c>.
+    /// </summary>
+    Task<AppraisalResult<AppraisalDetail>> RecordReviewerDecisionAsync(
+        RecordReviewerDecisionCommand command,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Appraisals newest first. Pass <paramref name="facultyUserId"/> for one person's own appraisals,
     /// <paramref name="appraiserUserId"/> for the ones assigned to an appraiser, or neither for all.
     /// </summary>

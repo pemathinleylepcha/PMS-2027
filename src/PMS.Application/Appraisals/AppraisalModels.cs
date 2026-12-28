@@ -74,6 +74,15 @@ public sealed record RecordFacultyDecisionCommand(
     string? Comment,
     Guid ActorUserId);
 
+/// <summary>
+/// Records the reviewer's resolution of a disputed appraisal. The reviewer is the person the directory
+/// names on the appraisal, so a Dean settles the difference between the faculty member and the HoD.
+/// </summary>
+public sealed record RecordReviewerDecisionCommand(
+    Guid AppraisalId,
+    string? Comment,
+    Guid ActorUserId);
+
 /// <summary>An appraisal as it appears in a list.</summary>
 public sealed record AppraisalSummary(
     Guid Id,

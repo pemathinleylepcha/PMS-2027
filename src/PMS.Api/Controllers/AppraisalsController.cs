@@ -195,6 +195,40 @@ public sealed class AppraisalsController(IAppraisalService appraisals) : Control
         return Ok(ToResponse(result.Value));
     }
 
+    /// <summary>
+    /// Records the reviewer's resolution of a disputed appraisal, moving it on to HR. Only the reviewer
+    /// named on the appraisal may call this, and only while the faculty member's disagreement stands.
+    /// </summary>
+    [HttpPost("{id:guid}/reviewer-decision")]
+    [ProducesResponseType<AppraisalDetailResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AppraisalDetailResponse>> ReviewAsync(
+        Guid id,
+        RecordReviewerDecisionRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var userId = User.GetUserId();
+
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var result = await appraisals.RecordReviewerDecisionAsync(
+            new RecordReviewerDecisionCommand(id, request.Comment, userId.Value),
+            cancellationToken).ConfigureAwait(false);
+
+        if (!result.Succeeded || result.Value is null)
+        {
+            return Failure(result);
+        }
+
+        return Ok(ToResponse(result.Value));
+    }
+
     private bool HasOversight() =>
         User.IsInRole(PmsRoles.Hr)
         || User.IsInRole(PmsRoles.Administrator)

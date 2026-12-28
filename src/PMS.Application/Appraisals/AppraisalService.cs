@@ -267,6 +267,40 @@ public sealed class AppraisalService(
         return new AppraisalResult<AppraisalDetail>(await ToDetailAsync(appraisal, cancellationToken).ConfigureAwait(false));
     }
 
+    public async Task<AppraisalResult<AppraisalDetail>> RecordReviewerDecisionAsync(
+        RecordReviewerDecisionCommand command,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var appraisal = await appraisals.FindByIdAsync(command.AppraisalId, cancellationToken).ConfigureAwait(false);
+
+        if (appraisal is null)
+        {
+            return new AppraisalResult<AppraisalDetail>(
+                AppraisalFailureReason.NotFound,
+                "No appraisal with that id exists.");
+        }
+
+        if (appraisal.ReviewerUserId != command.ActorUserId)
+        {
+            return new AppraisalResult<AppraisalDetail>(
+                AppraisalFailureReason.Forbidden,
+                "Only the reviewer named on this appraisal can settle the dispute.");
+        }
+
+        if (!appraisal.TryRecordReviewerDecision(command.Comment, clock.UtcNow))
+        {
+            return new AppraisalResult<AppraisalDetail>(
+                AppraisalFailureReason.InvalidState,
+                $"The appraisal is {appraisal.Status} and is not awaiting a reviewer.");
+        }
+
+        await appraisals.UpdateAsync(appraisal, cancellationToken).ConfigureAwait(false);
+
+        return new AppraisalResult<AppraisalDetail>(await ToDetailAsync(appraisal, cancellationToken).ConfigureAwait(false));
+    }
+
     public async Task<IReadOnlyList<AppraisalSummary>> ListAsync(
         Guid? facultyUserId,
         Guid? appraiserUserId,
