@@ -118,7 +118,7 @@ public sealed class FormScoringTests
     [Fact]
     public void Every_seeded_variant_parses_and_totals_one_hundred()
     {
-        Assert.Equal(10, SeedForms.All.Count);
+        Assert.Equal(19, SeedForms.All.Count);
 
         foreach (var (variant, schemaJson) in SeedForms.All)
         {
@@ -157,6 +157,47 @@ public sealed class FormScoringTests
 
         Assert.Equal(30, assistant.Sections[0].Weightage);
         Assert.Equal(25, professor.Sections[0].Weightage);
+    }
+
+    [Fact]
+    public void The_institute_form_codes_carry_the_published_weightages()
+    {
+        var expected = new Dictionary<string, (int Academic, int Service, int Research, int Administration, int Competencies)>(StringComparer.Ordinal)
+        {
+            ["ncap001"] = (25, 0, 35, 30, 10),
+            ["ncap002"] = (25, 0, 45, 20, 10),
+            ["ncap003"] = (35, 0, 45, 10, 10),
+            ["ncap004"] = (20, 0, 45, 25, 10),
+            ["cap001"] = (20, 35, 15, 20, 10),
+            ["cap002"] = (20, 25, 15, 30, 10),
+            ["cap003"] = (30, 30, 20, 10, 10),
+            ["cap004"] = (30, 25, 20, 15, 10),
+            ["cap005"] = (40, 0, 40, 10, 10)
+        };
+
+        foreach (var (key, weights) in expected)
+        {
+            var variant = SeedForms.Variants.Single(item => item.Key == key);
+            var schema = FormSchema.Parse(SeedForms.BuildSchema(variant)).Schema!;
+
+            Assert.Equal(100, schema.Sections.Sum(section => section.Weightage ?? 0));
+
+            var bySection = schema.Sections.ToDictionary(section => section.Id, section => section.Weightage ?? 0, StringComparer.Ordinal);
+
+            Assert.Equal(weights.Academic, bySection["academic"]);
+            Assert.Equal(weights.Research, bySection["research"]);
+            Assert.Equal(weights.Administration, bySection["administration"]);
+            Assert.Equal(weights.Competencies, bySection["competencies"]);
+
+            if (weights.Service == 0)
+            {
+                Assert.DoesNotContain("service", bySection.Keys);
+            }
+            else
+            {
+                Assert.Equal(weights.Service, bySection["service"]);
+            }
+        }
     }
 
     private static Dictionary<string, JsonElement> Answers(params (string Name, decimal Value)[] values)

@@ -99,6 +99,63 @@ public static class SeedForms
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
                 ["academic"] = 35, ["research"] = 20, ["service"] = 15, ["administration"] = 10, ["competencies"] = 20
+            }),
+
+        // The institute's own form codes. A section weighted zero is left out of the form rather than
+        // carried at zero, so a non-clinical role is never asked for service evidence.
+        new("ncap001", "NCAP001 — Non Clinical assistant Prof & Prof without add",
+            "Non-clinical assistant professor and professor without an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 25, ["research"] = 35, ["administration"] = 30, ["competencies"] = 10
+            }),
+        new("ncap002", "NCAP002 — Non Clinical assistant Prof & Prof with add",
+            "Non-clinical assistant professor and professor holding an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 25, ["research"] = 45, ["administration"] = 20, ["competencies"] = 10
+            }),
+        new("ncap003", "NCAP003 — Non Clinical assistant faculty & visiting faculty without add",
+            "Non-clinical assistant and visiting faculty without an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 35, ["research"] = 45, ["administration"] = 10, ["competencies"] = 10
+            }),
+        new("ncap004", "NCAP004 — Non Clinical assistant faculty & visiting faculty with add",
+            "Non-clinical assistant and visiting faculty holding an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 20, ["research"] = 45, ["administration"] = 25, ["competencies"] = 10
+            }),
+        new("cap001", "CAP001 — Clinical assistant Prof & Prof without add",
+            "Clinical assistant professor and professor without an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 20, ["service"] = 35, ["research"] = 15, ["administration"] = 20, ["competencies"] = 10
+            }),
+        new("cap002", "CAP002 — Clinical assistant Prof & Prof with add",
+            "Clinical assistant professor and professor holding an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 20, ["service"] = 25, ["research"] = 15, ["administration"] = 30, ["competencies"] = 10
+            }),
+        new("cap003", "CAP003 — Clinical assistant faculty & visiting faculty without add",
+            "Clinical assistant and visiting faculty without an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 30, ["service"] = 30, ["research"] = 20, ["administration"] = 10, ["competencies"] = 10
+            }),
+        new("cap004", "CAP004 — Clinical assistant faculty & visiting faculty with add",
+            "Clinical assistant and visiting faculty holding an additional qualification.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 30, ["service"] = 25, ["research"] = 20, ["administration"] = 15, ["competencies"] = 10
+            }),
+        new("cap005", "CAP005 — Librarian & Warden",
+            "Librarian and warden, appraised on academic and research work without clinical service.",
+            new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["academic"] = 40, ["research"] = 40, ["administration"] = 10, ["competencies"] = 10
             })
     ];
 

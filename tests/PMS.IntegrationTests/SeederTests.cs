@@ -75,7 +75,7 @@ public sealed class SeederTests
     }
 
     [Fact]
-    public async Task In_memory_seeder_creates_the_master_form_and_ten_variants()
+    public async Task In_memory_seeder_creates_every_seeded_form()
     {
         var forms = CreateFormService();
         var seeder = new InMemoryDataSeeder(new InMemoryUserStore(), forms, new SystemClock());
@@ -83,14 +83,15 @@ public sealed class SeederTests
         var result = await seeder.SeedAsync(CancellationToken.None);
 
         Assert.Equal(SeedForms.All.Count, result.FormsCreated);
-        Assert.Equal(10, result.FormsCreated);
+        Assert.Equal(19, result.FormsCreated);
         Assert.Equal(0, result.FormsSkipped);
 
         var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
 
-        Assert.Equal(10, templates.Count);
+        Assert.Equal(19, templates.Count);
         Assert.All(templates, template => Assert.Equal("Published", template.Status));
         Assert.Contains(templates, template => template.Key == "appraisal-teaching-only");
+        Assert.Contains(templates, template => template.Key == "cap005");
     }
 
     [Fact]
@@ -103,11 +104,11 @@ public sealed class SeederTests
         var second = await seeder.SeedAsync(CancellationToken.None);
 
         Assert.Equal(0, second.FormsCreated);
-        Assert.Equal(10, second.FormsSkipped);
+        Assert.Equal(19, second.FormsSkipped);
 
         var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
 
-        Assert.Equal(10, templates.Count);
+        Assert.Equal(19, templates.Count);
     }
 
     [Fact]
