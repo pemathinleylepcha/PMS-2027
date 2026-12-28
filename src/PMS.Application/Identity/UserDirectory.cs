@@ -83,6 +83,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             AppraiserUserId = command.AppraiserUserId,
             ReviewerUserId = command.ReviewerUserId,
             AssignedFormKey = Blank(command.AssignedFormKey),
+            AssignedFormTemplateId = command.AssignedFormTemplateId,
             MarkingDataPath = Blank(command.MarkingDataPath),
             IsActive = command.IsActive,
             Roles = [.. command.Roles],
@@ -143,6 +144,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
         user.AppraiserUserId = command.AppraiserUserId;
         user.ReviewerUserId = command.ReviewerUserId;
         user.AssignedFormKey = Blank(command.AssignedFormKey);
+        user.AssignedFormTemplateId = command.AssignedFormTemplateId;
         user.MarkingDataPath = Blank(command.MarkingDataPath);
         user.IsActive = command.IsActive;
         user.Roles = [.. command.Roles];
@@ -156,6 +158,59 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
 
     public Task<bool> DeleteAsync(Guid userId, CancellationToken cancellationToken) =>
         users.DeleteAsync(userId, cancellationToken);
+
+    public async Task<AssignFormResult> AssignFormAsync(
+        AssignFormCommand command,
+        string? actor,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        var all = await users.ListAsync(cancellationToken).ConfigureAwait(false);
+
+        var selected = all.Where(user => Matches(user, command)).ToArray();
+        var now = clock.UtcNow;
+        var assigned = 0;
+        var unchanged = 0;
+
+        foreach (var user in selected)
+        {
+            if (user.AssignedFormTemplateId == command.TemplateId
+                && string.Equals(user.AssignedFormKey, Blank(command.FormKey), StringComparison.Ordinal))
+            {
+                unchanged++;
+                continue;
+            }
+
+            user.AssignedFormTemplateId = command.TemplateId;
+            user.AssignedFormKey = Blank(command.FormKey);
+            user.ModifiedAt = now;
+            user.ModifiedBy = actor;
+
+            await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+
+            assigned++;
+        }
+
+        return new AssignFormResult(assigned, unchanged, selected.Length);
+    }
+
+    private static bool Matches(User user, AssignFormCommand command)
+    {
+        if (command.UserIds is { Count: > 0 } ids && !ids.Contains(user.Id))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(command.Role)
+            && !user.Roles.Contains(command.Role.Trim(), StringComparer.Ordinal))
+        {
+            return false;
+        }
+
+        return string.IsNullOrWhiteSpace(command.Department)
+            || string.Equals(user.Department, command.Department.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
 
     public async Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken)
     {
@@ -473,6 +528,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             user.MiddleName,
             user.LastName,
             user.FullName,
+            InitialsOf(user),
             user.EmployeeNumber,
             user.Department,
             user.Designation,
@@ -482,6 +538,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             user.AppraiserUserId,
             user.ReviewerUserId,
             user.AssignedFormKey,
+            user.AssignedFormTemplateId,
             user.MarkingDataPath,
             user.IsActive,
             [.. user.Roles],
@@ -489,4 +546,31 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             user.LastLoginAt,
             user.CreatedAt,
             user.ModifiedAt);
+
+    /// <summary>
+    /// Up to two letters for an avatar: the first letter of the first and last name, or of the first
+    /// two words when the split name is empty. Falls back to the email so a tile is never blank.
+    /// </summary>
+    private static string InitialsOf(User user)
+    {
+        var first = user.FirstName.Trim();
+        var last = user.LastName.Trim();
+
+        if (first.Length > 0 && last.Length > 0)
+        {
+            return string.Concat(char.ToUpperInvariant(first[0]), char.ToUpperInvariant(last[0]));
+        }
+
+        var words = user.FullName
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        if (words.Length >= 2)
+        {
+            return string.Concat(char.ToUpperInvariant(words[0][0]), char.ToUpperInvariant(words[^1][0]));
+        }
+
+        var single = words.Length == 1 ? words[0] : user.Email.Split('@')[0];
+
+        return single.Length == 0 ? "?" : char.ToUpperInvariant(single[0]).ToString();
+    }
 }

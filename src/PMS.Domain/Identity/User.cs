@@ -49,6 +49,12 @@ public sealed class User : AuditableEntity
     public string? AssignedFormKey { get; set; }
 
     /// <summary>
+    /// The template the person's appraisal uses. Stored beside the key so an assignment survives a
+    /// template being re-versioned, and so a client can link straight to the form.
+    /// </summary>
+    public Guid? AssignedFormTemplateId { get; set; }
+
+    /// <summary>
     /// Where this person's marking data file is stored, relative to the upload root. The file itself is
     /// produced by the appraisal run, so the path is recorded rather than the contents.
     /// </summary>

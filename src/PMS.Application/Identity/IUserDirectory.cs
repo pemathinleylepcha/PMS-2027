@@ -23,6 +23,15 @@ public interface IUserDirectory
 
     Task<bool> DeleteAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Assigns one form to everyone matching the filter, so thousands of profiles do not have to be
+    /// edited one at a time. Returns how many changed and how many already had it.
+    /// </summary>
+    Task<AssignFormResult> AssignFormAsync(
+        AssignFormCommand command,
+        string? actor,
+        CancellationToken cancellationToken);
+
     /// <summary>The reporting tree, rooted at everyone who has no manager.</summary>
     Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken);
 

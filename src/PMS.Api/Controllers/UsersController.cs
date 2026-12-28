@@ -71,6 +71,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
                 request.AppraiserUserId,
                 request.ReviewerUserId,
                 request.AssignedFormKey,
+                request.AssignedFormTemplateId,
                 request.MarkingDataPath,
                 request.IsActive,
                 request.Roles ?? []),
@@ -113,6 +114,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
                 request.AppraiserUserId,
                 request.ReviewerUserId,
                 request.AssignedFormKey,
+                request.AssignedFormTemplateId,
                 request.MarkingDataPath,
                 request.IsActive,
                 request.Roles ?? []),
@@ -125,6 +127,45 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
         }
 
         return Ok(ToResponse(result.Value));
+    }
+
+    /// <summary>
+    /// Assigns one form to many people at once. A null filter matches everyone; the filters combine, so
+    /// role plus department narrows to that group. Returns how many changed and how many already had it.
+    /// </summary>
+    [HttpPost("assign-form")]
+    [Authorize(Roles = PmsRoles.Administrator)]
+    [ProducesResponseType<AssignFormResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<AssignFormResponse>> AssignFormAsync(
+        AssignFormRequest request,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.TemplateId is null && string.IsNullOrWhiteSpace(request.FormKey))
+        {
+            return Problem(
+                title: "A form is required",
+                detail: "Supply either templateId or formKey.",
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "USER_FORM_REQUIRED"
+                });
+        }
+
+        var result = await directory.AssignFormAsync(
+            new AssignFormCommand(
+                request.TemplateId,
+                request.FormKey,
+                request.UserIds,
+                request.Role,
+                request.Department),
+            User.Identity?.Name,
+            cancellationToken).ConfigureAwait(false);
+
+        return Ok(new AssignFormResponse(result.Assigned, result.Unchanged, result.Matched));
     }
 
     /// <summary>Deletes a person. Sessions already issued for them are not revoked by this call.</summary>
@@ -266,6 +307,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
             user.MiddleName,
             user.LastName,
             user.FullName,
+            user.Initials,
             user.EmployeeNumber,
             user.Department,
             user.Designation,
@@ -275,6 +317,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
             user.AppraiserUserId,
             user.ReviewerUserId,
             user.AssignedFormKey,
+            user.AssignedFormTemplateId,
             user.MarkingDataPath,
             user.IsActive,
             user.Roles,

@@ -12,6 +12,7 @@ public sealed record UserResponse(
     string MiddleName,
     string LastName,
     string FullName,
+    string Initials,
     string EmployeeNumber,
     string Department,
     string Designation,
@@ -21,6 +22,7 @@ public sealed record UserResponse(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles,
@@ -44,6 +46,7 @@ public sealed record CreateUserRequest(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
@@ -62,9 +65,24 @@ public sealed record UpdateUserRequest(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
+
+/// <summary>
+/// Assigns one form to many people at once. A null filter matches everyone; the filters combine, so
+/// role plus department narrows to that group.
+/// </summary>
+public sealed record AssignFormRequest(
+    Guid? TemplateId,
+    string? FormKey,
+    IReadOnlyList<Guid>? UserIds,
+    string? Role,
+    string? Department);
+
+/// <summary>How many people an assignment touched.</summary>
+public sealed record AssignFormResponse(int Assigned, int Unchanged, int Matched);
 
 /// <summary>One node of the reporting tree, with the people who report to it.</summary>
 public sealed record OrgNodeResponse(

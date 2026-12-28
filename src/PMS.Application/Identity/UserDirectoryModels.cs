@@ -55,6 +55,7 @@ public sealed record UserProfile(
     string MiddleName,
     string LastName,
     string FullName,
+    string Initials,
     string EmployeeNumber,
     string Department,
     string Designation,
@@ -64,6 +65,7 @@ public sealed record UserProfile(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles,
@@ -87,6 +89,7 @@ public sealed record CreateUserCommand(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
@@ -105,9 +108,25 @@ public sealed record UpdateUserCommand(
     Guid? AppraiserUserId,
     Guid? ReviewerUserId,
     string? AssignedFormKey,
+    Guid? AssignedFormTemplateId,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
+
+/// <summary>
+/// Assigns one form to many people at once. Everyone matching the filter is updated, so an
+/// administrator does not have to edit thousands of profiles one at a time. A null filter matches
+/// everyone; the filters combine, so role plus department narrows to that group.
+/// </summary>
+public sealed record AssignFormCommand(
+    Guid? TemplateId,
+    string? FormKey,
+    IReadOnlyList<Guid>? UserIds,
+    string? Role,
+    string? Department);
+
+/// <summary>How many people an assignment touched, and how many already had that form.</summary>
+public sealed record AssignFormResult(int Assigned, int Unchanged, int Matched);
 
 /// <summary>One node of the reporting tree, with the people who report to it.</summary>
 public sealed record OrgNode(
