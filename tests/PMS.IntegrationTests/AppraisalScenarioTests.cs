@@ -12,6 +12,8 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     : IClassFixture<PmsApiFactory>
 {
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
+
+    private static readonly string[] FacultyRoles = ["Faculty"];
     [Fact]
     public async Task Agreeing_closes_the_faculty_side_and_leaves_the_appraiser_out_of_it()
     {
@@ -132,7 +134,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         Assert.NotNull(disputed);
         Assert.Equal("RejectedByFaculty", disputed.Status);
 
-        var reviewerToken = await TestApi.SignInAsync(factory, client, "reviewer10@pms.local");
+        var reviewerToken = await TestApi.SignInAsync(factory, client, "dean@pms.local");
 
         var settled = await TestApi.PostAsync<AppraisalDto>(
             client,
@@ -176,8 +178,8 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
 
         var appraisal = await StartAsync(client, "faculty17@pms.local", "appraisal-teaching-only");
 
-        // faculty17 reports through appraiser9, whose reviewer is reviewer2.
-        var reviewerToken = await TestApi.SignInAsync(factory, client, "reviewer2@pms.local");
+        // faculty17 reports through appraiser9; the Dean is the reviewer for every appraisal.
+        var reviewerToken = await TestApi.SignInAsync(factory, client, "dean@pms.local");
 
         using var response = await TestApi.SendAsync(
             client,
@@ -200,16 +202,106 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
             "appraisal-assistant-professor",
             AnswersWithResearch());
 
-        var deanToken = await TestApi.SignInAsync(factory, client, "dean@pms.local");
+        var reviewerToken = await TestApi.SignInAsync(factory, client, "reviewer2@pms.local");
 
         using var response = await TestApi.SendAsync(
             client,
-            deanToken,
+            reviewerToken,
             HttpMethod.Post,
             $"/api/appraisals/{appraisal.Id}/reviewer-decision",
             new { comment = "not my appraisal" });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task The_dean_is_the_reviewer_for_every_appraisal()
+    {
+        using var client = factory.CreateClient();
+
+        var appraisal = await StartAsync(client, "faculty19@pms.local", "appraisal-teaching-only");
+
+        Assert.NotNull(appraisal.ReviewerUserId);
+        Assert.Equal("dean@pms.local", await EmailAsync(client, appraisal.ReviewerUserId!.Value));
+    }
+
+    [Fact]
+    public async Task A_head_of_department_sees_who_has_submitted_and_who_has_not()
+    {
+        using var client = factory.CreateClient();
+
+        var appraisal = await StartAsync(client, "faculty49@pms.local", "appraisal-teaching-only");
+
+        var hodToken = await TestApi.SignInAsync(factory, client, "appraiser25@pms.local");
+
+        var team = await TestApi.GetAsync<IReadOnlyList<TeamRowDto>>(
+            client,
+            hodToken,
+            "/api/appraisals/team");
+
+        Assert.NotNull(team);
+        Assert.NotEmpty(team);
+
+        var submitted = team.FirstOrDefault(row => row.Email == "faculty49@pms.local");
+
+        Assert.NotNull(submitted);
+        Assert.True(submitted.HasSubmitted);
+        Assert.Equal(appraisal.Id, submitted.AppraisalId);
+
+        var outstanding = team.FirstOrDefault(row => !row.HasSubmitted);
+
+        Assert.NotNull(outstanding);
+        Assert.Null(outstanding.AppraisalId);
+    }
+
+    [Fact]
+    public async Task A_faculty_member_without_a_head_of_department_is_appraised_by_the_dean()
+    {
+        using var client = factory.CreateClient();
+
+        var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+        var templateId = await TemplateIdAsync(client, "appraisal-teaching-only");
+
+        // Clear the appraiser so the fallback is what resolves B.
+        var facultyId = await UserIdAsync(client, adminToken, "faculty21@pms.local");
+
+        using var cleared = await TestApi.SendAsync(
+            client,
+            adminToken,
+            HttpMethod.Put,
+            $"/api/users/{facultyId}",
+            new
+            {
+                firstName = "Faculty",
+                middleName = "Twentyone",
+                lastName = "Member",
+                employeeNumber = "SMU-FA021",
+                department = "Computer Science",
+                designation = "Assistant Professor",
+                phone = "+91 90000 00021",
+                reportsToUserId = (Guid?)null,
+                appraiserUserId = (Guid?)null,
+                reviewerUserId = (Guid?)null,
+                assignedFormKey = "appraisal-teaching-only",
+                assignedFormTemplateId = templateId,
+                roles = FacultyRoles,
+                isActive = true
+            });
+
+        Assert.True(cleared.IsSuccessStatusCode, await cleared.Content.ReadAsStringAsync());
+
+        await TestApi.AssignFormAsync(client, adminToken, templateId, "appraisal-teaching-only", "faculty21@pms.local");
+
+        var token = await TestApi.SignInAsync(factory, client, "faculty21@pms.local");
+
+        var created = await TestApi.PostAsync<AppraisalDto>(
+            client,
+            token,
+            "/api/appraisals",
+            new { templateId, data = Answers() });
+
+        Assert.NotNull(created);
+        Assert.Equal("dean@pms.local", await EmailAsync(client, created.AppraiserUserId));
     }
 
     private async Task<AppraisalDto> StartAsync(
@@ -278,6 +370,19 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         ["mentoringSupport"] = 9
     };
 
+    private static async Task<Guid> UserIdAsync(HttpClient client, string adminToken, string email)
+    {
+        var users = await TestApi.GetAsync<IReadOnlyList<UserDto>>(client, adminToken, "/api/users");
+
+        Assert.NotNull(users);
+
+        var user = users.FirstOrDefault(item => item.Email == email);
+
+        Assert.NotNull(user);
+
+        return user.Id;
+    }
+
     private static Dictionary<string, object> AnswersWithResearch() => new(StringComparer.Ordinal)
     {
         ["teachingDelivery"] = 18,
@@ -292,6 +397,15 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     private sealed record TemplateDto(Guid Id, string Key, string Title);
 
     private sealed record UserDto(Guid Id, string Email, string FullName);
+
+    private sealed record TeamRowDto(
+        Guid UserId,
+        string Email,
+        string FullName,
+        bool HasSubmitted,
+        Guid? AppraisalId,
+        string? Status,
+        decimal? SelfScore);
 
     private sealed record AppraisalDto(
         Guid Id,

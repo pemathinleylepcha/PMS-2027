@@ -50,4 +50,12 @@ public interface IAppraisalService
         CancellationToken cancellationToken);
 
     Task<AppraisalResult<AppraisalDetail>> GetAsync(Guid appraisalId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Everyone below <paramref name="appraiserUserId"/> with whether they have submitted, so a Head of
+    /// Department can see at a glance who is still outstanding.
+    /// </summary>
+    Task<IReadOnlyList<TeamAppraisalRow>> ListTeamAsync(
+        Guid appraiserUserId,
+        CancellationToken cancellationToken);
 }

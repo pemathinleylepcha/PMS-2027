@@ -22,6 +22,21 @@ public sealed record RecordDecisionRequest(
 /// <summary>The reviewer's note when settling a disputed appraisal.</summary>
 public sealed record RecordReviewerDecisionRequest(string? Comment);
 
+/// <summary>One person in an appraiser's team, with whether their self-appraisal has arrived.</summary>
+public sealed record TeamAppraisalRowResponse(
+    Guid UserId,
+    string Email,
+    string FullName,
+    string Initials,
+    string Department,
+    string Designation,
+    bool HasSubmitted,
+    Guid? AppraisalId,
+    string? Status,
+    decimal? SelfScore,
+    decimal? AppraiserScore,
+    DateTimeOffset? SubmittedAt);
+
 /// <summary>An appraisal as it appears in a list.</summary>
 public sealed record AppraisalSummaryResponse(
     Guid Id,

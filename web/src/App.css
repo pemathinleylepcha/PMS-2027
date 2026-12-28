@@ -317,6 +317,22 @@ input[type='checkbox'] {
   letter-spacing: 0;
 }
 
+.tag--ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.person small {
+  display: block;
+  font-size: 0.72rem;
+}
+
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -501,6 +517,12 @@ input[type='checkbox'] {
 .notice--success {
   border-color: #a7f3d0;
   background: #ecfdf5;
+}
+
+.notice--danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
 }
 
 .notice p {

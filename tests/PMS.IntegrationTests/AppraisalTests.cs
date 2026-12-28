@@ -255,7 +255,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     }
 
     [Fact]
-    public async Task A_person_without_an_appraiser_cannot_start_an_appraisal()
+    public async Task A_person_without_an_appraiser_is_appraised_by_the_dean()
     {
         using var client = factory.CreateClient();
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
@@ -298,7 +298,16 @@ public sealed class AppraisalTests(PmsApiFactory factory)
             "/api/appraisals",
             new { templateId, data = SelfAnswers() });
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Contains("\"status\":\"SubmittedToHod\"", body, StringComparison.Ordinal);
+
+        // With nobody named on the profile, the Dean is the appraiser of record.
+        var deanId = await UserIdAsync(client, adminToken, "dean@pms.local");
+
+        Assert.Contains($"\"appraiserUserId\":\"{deanId}\"", body, StringComparison.Ordinal);
     }
 
     private async Task<AppraisalDto> StartAsync(HttpClient client, string token, string templateKey)

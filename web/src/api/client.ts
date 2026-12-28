@@ -396,6 +396,23 @@ export const getSystemInfo = () => request<SystemInfo>('/api/system/info', { aut
 export const getAppraisalStates = () =>
   request<AppraisalState[]>('/api/system/appraisal-states', { auth: false })
 
+export interface TeamAppraisalRow {
+  userId: string
+  email: string
+  fullName: string
+  initials: string
+  department: string
+  designation: string
+  hasSubmitted: boolean
+  appraisalId: string | null
+  status: string | null
+  selfScore: number | null
+  appraiserScore: number | null
+  submittedAt: string | null
+}
+
+export const getTeamAppraisals = () => request<TeamAppraisalRow[]>('/api/appraisals/team')
+
 export const startEmailLogin = (email: string) =>
   request<{ message: string }>('/api/auth/email/start', {
     method: 'POST',

@@ -4,6 +4,7 @@ using PMS.Application.Forms;
 using PMS.Application.Identity;
 using PMS.Domain.Appraisals;
 using PMS.Domain.Forms;
+using PMS.Domain.Identity;
 using System.Text.Json;
 
 namespace PMS.Application.Appraisals;
@@ -35,11 +36,13 @@ public sealed class AppraisalService(
                 "No directory profile exists for the signed-in user, so an appraisal cannot be started.");
         }
 
-        if (faculty.Value.AppraiserUserId is not { } appraiserUserId)
+        var appraiserUserId = await ResolveAppraiserAsync(faculty.Value, cancellationToken).ConfigureAwait(false);
+
+        if (appraiserUserId is null)
         {
             return new AppraisalResult<AppraisalDetail>(
                 AppraisalFailureReason.InvalidState,
-                "No appraiser is assigned to this person. An administrator must set one before an appraisal can start.");
+                "No appraiser is assigned to this person and no Dean is available to appraise them. An administrator must set one before an appraisal can start.");
         }
 
         var existing = await appraisals
@@ -84,7 +87,7 @@ public sealed class AppraisalService(
         {
             FacultyUserId = command.FacultyUserId,
             FacultyEmail = command.FacultyEmail,
-            AppraiserUserId = appraiserUserId,
+            AppraiserUserId = appraiserUserId.Value,
             ReviewerUserId = faculty.Value.ReviewerUserId,
             TemplateId = submitted.Value.TemplateId,
             TemplateKey = submitted.Value.TemplateKey,
@@ -109,7 +112,14 @@ public sealed class AppraisalService(
     {
         var faculty = await directory.GetAsync(facultyUserId, cancellationToken).ConfigureAwait(false);
 
-        if (!faculty.Succeeded || faculty.Value?.AppraiserUserId is not { } appraiserUserId)
+        if (!faculty.Succeeded || faculty.Value is null)
+        {
+            return;
+        }
+
+        var appraiserUserId = await ResolveAppraiserAsync(faculty.Value, cancellationToken).ConfigureAwait(false);
+
+        if (appraiserUserId is null)
         {
             return;
         }
@@ -141,7 +151,7 @@ public sealed class AppraisalService(
         {
             FacultyUserId = facultyUserId,
             FacultyEmail = facultyEmail,
-            AppraiserUserId = appraiserUserId,
+            AppraiserUserId = appraiserUserId.Value,
             ReviewerUserId = faculty.Value.ReviewerUserId,
             TemplateId = submission.Value.TemplateId,
             TemplateKey = submission.Value.TemplateKey,
@@ -311,6 +321,63 @@ public sealed class AppraisalService(
             .ConfigureAwait(false);
 
         return items.Select(ToSummary).ToArray();
+    }
+
+    public async Task<IReadOnlyList<TeamAppraisalRow>> ListTeamAsync(
+        Guid appraiserUserId,
+        CancellationToken cancellationToken)
+    {
+        var people = await directory.SubtreeAsync(appraiserUserId, cancellationToken).ConfigureAwait(false);
+
+        var assigned = await appraisals
+            .ListAsync(null, appraiserUserId, cancellationToken)
+            .ConfigureAwait(false);
+
+        var byFaculty = assigned
+            .GroupBy(item => item.FacultyUserId)
+            .ToDictionary(
+                group => group.Key,
+                group => group.OrderByDescending(item => item.CreatedAt).First());
+
+        return people
+            .OrderBy(person => person.FullName, StringComparer.OrdinalIgnoreCase)
+            .Select(person =>
+            {
+                byFaculty.TryGetValue(person.Id, out var appraisal);
+
+                return new TeamAppraisalRow(
+                    person.Id,
+                    person.Email,
+                    person.FullName,
+                    person.Initials,
+                    person.Department,
+                    person.Designation,
+                    appraisal is not null,
+                    appraisal?.Id,
+                    appraisal?.Status.ToString(),
+                    appraisal?.SelfScore,
+                    appraisal?.AppraiserScore,
+                    appraisal?.CreatedAt);
+            })
+            .ToArray();
+    }
+
+    /// <summary>
+    /// The person who scores B: the appraiser named on the profile, or the Dean when nobody is named so
+    /// a faculty member without a Head of Department is still appraised.
+    /// </summary>
+    private async Task<Guid?> ResolveAppraiserAsync(UserProfile faculty, CancellationToken cancellationToken)
+    {
+        if (faculty.AppraiserUserId is { } named)
+        {
+            return named;
+        }
+
+        var everyone = await directory.ListAsync(cancellationToken).ConfigureAwait(false);
+
+        return everyone
+            .FirstOrDefault(person => person.Roles.Contains(PmsRoles.Dean, StringComparer.Ordinal))?
+            .Id;
     }
 
     public async Task<AppraisalResult<AppraisalDetail>> GetAsync(Guid appraisalId, CancellationToken cancellationToken)

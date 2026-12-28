@@ -83,6 +83,24 @@ public sealed record RecordReviewerDecisionCommand(
     string? Comment,
     Guid ActorUserId);
 
+/// <summary>
+/// One person in an appraiser's team, with whether their self-appraisal has arrived. A row with no
+/// appraisal is someone still outstanding.
+/// </summary>
+public sealed record TeamAppraisalRow(
+    Guid UserId,
+    string Email,
+    string FullName,
+    string Initials,
+    string Department,
+    string Designation,
+    bool HasSubmitted,
+    Guid? AppraisalId,
+    string? Status,
+    decimal? SelfScore,
+    decimal? AppraiserScore,
+    DateTimeOffset? SubmittedAt);
+
 /// <summary>An appraisal as it appears in a list.</summary>
 public sealed record AppraisalSummary(
     Guid Id,

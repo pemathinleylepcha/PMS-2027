@@ -56,6 +56,27 @@ public sealed class AppraisalsController(IAppraisalService appraisals) : Control
         return Ok(merged.Select(ToResponse).ToArray());
     }
 
+    /// <summary>
+    /// Everyone below the caller with whether they have submitted, so a Head of Department sees who is
+    /// outstanding. Oversight roles see the whole directory.
+    /// </summary>
+    [HttpGet("team")]
+    [ProducesResponseType<IReadOnlyList<TeamAppraisalRowResponse>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TeamAppraisalRowResponse>>> ListTeamAsync(
+        CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+
+        if (userId is null)
+        {
+            return Unauthorized();
+        }
+
+        var rows = await appraisals.ListTeamAsync(userId.Value, cancellationToken).ConfigureAwait(false);
+
+        return Ok(rows.Select(ToResponse).ToArray());
+    }
+
     /// <summary>Returns one appraisal with both submissions' answers.</summary>
     [HttpGet("{id:guid}")]
     [ProducesResponseType<AppraisalDetailResponse>(StatusCodes.Status200OK)]
@@ -228,6 +249,21 @@ public sealed class AppraisalsController(IAppraisalService appraisals) : Control
 
         return Ok(ToResponse(result.Value));
     }
+
+    private static TeamAppraisalRowResponse ToResponse(TeamAppraisalRow row) =>
+        new(
+            row.UserId,
+            row.Email,
+            row.FullName,
+            row.Initials,
+            row.Department,
+            row.Designation,
+            row.HasSubmitted,
+            row.AppraisalId,
+            row.Status,
+            row.SelfScore,
+            row.AppraiserScore,
+            row.SubmittedAt);
 
     private bool HasOversight() =>
         User.IsInRole(PmsRoles.Hr)

@@ -10,6 +10,7 @@ import { FormsPage } from './pages/FormsPage'
 import { SignInPage } from './pages/SignInPage'
 import { SubmissionDetailPage } from './pages/SubmissionDetailPage'
 import { SubmissionsPage } from './pages/SubmissionsPage'
+import { TeamPage } from './pages/TeamPage'
 import { VerifyPage } from './pages/VerifyPage'
 import { usePathname } from './router'
 import './App.css'
@@ -59,6 +60,8 @@ function Routes() {
     page = <FormFillPage templateId={formMatch[1]} />
   } else if (pathname === '/submissions') {
     page = <SubmissionsPage />
+  } else if (pathname === '/team') {
+    page = <TeamPage />
   } else if (submissionMatch && idPattern.test(submissionMatch[1])) {
     page = <SubmissionDetailPage submissionId={submissionMatch[1]} />
   } else {

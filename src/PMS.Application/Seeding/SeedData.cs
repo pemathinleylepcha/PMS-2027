@@ -224,13 +224,13 @@ public static class SeedData
                 $"SMU-AP{i.ToString("00", CultureInfo.InvariantCulture)}",
                 i,
                 reportsTo: $"reviewer{reviewer}@pms.local",
-                appraiser: $"reviewer{reviewer}@pms.local"));
+                appraiser: $"reviewer{reviewer}@pms.local",
+                reviewer: "dean@pms.local"));
         }
 
         for (var i = 1; i <= FacultyCount; i++)
         {
             var appraiser = ((i - 1) / FacultyPerAppraiser) + 1;
-            var reviewer = ((appraiser - 1) / AppraisersPerReviewer) + 1;
 
             users.Add(Person(
                 $"faculty{i}@pms.local",
@@ -241,7 +241,7 @@ public static class SeedData
                 i,
                 reportsTo: $"appraiser{appraiser}@pms.local",
                 appraiser: $"appraiser{appraiser}@pms.local",
-                reviewer: $"reviewer{reviewer}@pms.local",
+                reviewer: "dean@pms.local",
                 formKey: "appraisal-teaching-only"));
         }
 
