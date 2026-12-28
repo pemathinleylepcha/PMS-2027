@@ -1,7 +1,8 @@
-import { getAppraisalStates, listSubmissions, listTemplates } from '../api/client'
+import { getAppraisalStates, listAppraisals, listSubmissions, listTemplates } from '../api/client'
 import { useAuth } from '../auth/context'
 import { useAsync } from '../hooks/useAsync'
 import { formatDateTime } from '../lib/format'
+import { formatScore } from '../lib/scoring'
 import { navigate } from '../router'
 
 export function DashboardPage() {
@@ -10,6 +11,12 @@ export function DashboardPage() {
   const templates = useAsync(listTemplates, [])
   const submissions = useAsync(listSubmissions, [])
   const states = useAsync(getAppraisalStates, [])
+  const appraisals = useAsync(listAppraisals, [])
+
+  const myAppraisals = appraisals.result.state === 'ready' ? appraisals.result.data : []
+  const awaitingDecision = myAppraisals.filter(
+    (item) => item.status === 'HodAssessmentCompleted' && item.facultyUserId === user?.id,
+  )
 
   const availableForms = templates.result.state === 'ready' ? templates.result.data.length : null
   const mySubmissions = submissions.result.state === 'ready' ? submissions.result.data : null
@@ -49,6 +56,48 @@ export function DashboardPage() {
           <span className="stat__hint">Granted by the identity store</span>
         </article>
       </section>
+
+      {awaitingDecision.length > 0 && (
+        <section className="panel" aria-labelledby="decision-pending-heading">
+          <div className="panel__head">
+            <h2 id="decision-pending-heading">Your appraiser has scored you</h2>
+            <button type="button" className="link" onClick={() => navigate('/appraisals')}>
+              View all
+            </button>
+          </div>
+          <p className="muted">
+            Compare the marks with your self-appraisal, then agree or disagree.
+          </p>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Form</th>
+                <th scope="col">Self (A)</th>
+                <th scope="col">Appraiser (B)</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {awaitingDecision.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.templateKey}</td>
+                  <td>{formatScore(item.selfScore)}</td>
+                  <td>{item.appraiserScore === null ? '—' : formatScore(item.appraiserScore)}</td>
+                  <td className="table__actions">
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => navigate(`/appraisals/${item.id}`)}
+                    >
+                      Agree or disagree
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       <section className="panel" aria-labelledby="recent-heading">
         <div className="panel__head">

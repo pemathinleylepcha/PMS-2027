@@ -436,6 +436,23 @@ export interface AppraisalDetail {
   modifiedAt: string | null
 }
 
+export type AppraisalSummary = {
+  id: string
+  facultyUserId: string
+  facultyEmail: string
+  appraiserUserId: string
+  templateKey: string
+  templateVersion: number
+  status: string
+  selfScore: number
+  appraiserScore: number | null
+  decision: string | null
+  createdAt: string
+  modifiedAt: string | null
+}
+
+export const listAppraisals = () => request<AppraisalSummary[]>('/api/appraisals')
+
 export const getAppraisal = (id: string) => request<AppraisalDetail>(`/api/appraisals/${id}`)
 
 export const submitAppraiserAssessment = (id: string, data: Record<string, unknown>) =>

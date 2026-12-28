@@ -5,6 +5,7 @@ import { navigate, usePathname } from '../router'
 const links: { href: string; label: string; roles?: string[] }[] = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/forms', label: 'Forms' },
+  { href: '/appraisals', label: 'Appraisals' },
   { href: '/submissions', label: 'Submissions' },
   { href: '/team', label: 'My team', roles: ['Appraiser', 'Hod', 'Dean', 'Hr', 'ViceChancellor', 'Administrator'] },
   { href: '/admin', label: 'Admin', roles: ['Administrator', 'Hr'] },

@@ -12,6 +12,7 @@ import { SubmissionDetailPage } from './pages/SubmissionDetailPage'
 import { SubmissionsPage } from './pages/SubmissionsPage'
 import { TeamPage } from './pages/TeamPage'
 import { AppraisalDetailPage } from './pages/AppraisalDetailPage'
+import { AppraisalsPage } from './pages/AppraisalsPage'
 import { VerifyPage } from './pages/VerifyPage'
 import { usePathname } from './router'
 import './App.css'
@@ -64,6 +65,8 @@ function Routes() {
     page = <SubmissionsPage />
   } else if (pathname === '/team') {
     page = <TeamPage />
+  } else if (pathname === '/appraisals') {
+    page = <AppraisalsPage />
   } else if (appraisalMatch && idPattern.test(appraisalMatch[1])) {
     page = <AppraisalDetailPage appraisalId={appraisalMatch[1]} />
   } else if (submissionMatch && idPattern.test(submissionMatch[1])) {
