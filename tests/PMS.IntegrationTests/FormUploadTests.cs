@@ -103,6 +103,25 @@ public sealed class FormUploadTests(PmsApiFactory factory)
     }
 
     [Fact]
+    public async Task An_appraiser_can_read_the_upload_of_the_person_they_appraise()
+    {
+        using var client = factory.CreateClient();
+
+        var ownerToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
+        var upload = await UploadAsync(client, ownerToken, "evidence.pdf", "application/pdf");
+
+        Assert.NotNull(upload);
+
+        var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
+
+        using var metadata = await TestApi.SendAsync(client, appraiserToken, HttpMethod.Get, $"/api/forms/uploads/{upload.Id}");
+        using var content = await TestApi.SendAsync(client, appraiserToken, HttpMethod.Get, $"/api/forms/uploads/{upload.Id}/content");
+
+        Assert.Equal(HttpStatusCode.OK, metadata.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, content.StatusCode);
+    }
+
+    [Fact]
     public async Task Another_user_cannot_read_the_upload_or_cite_it_in_a_submission()
     {
         using var client = factory.CreateClient();
@@ -112,7 +131,7 @@ public sealed class FormUploadTests(PmsApiFactory factory)
 
         Assert.NotNull(upload);
 
-        var otherToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
+        var otherToken = await TestApi.SignInAsync(factory, client, "faculty1@pms.local");
 
         using var metadata = await TestApi.SendAsync(client, otherToken, HttpMethod.Get, $"/api/forms/uploads/{upload.Id}");
         using var content = await TestApi.SendAsync(client, otherToken, HttpMethod.Get, $"/api/forms/uploads/{upload.Id}/content");
@@ -124,7 +143,7 @@ public sealed class FormUploadTests(PmsApiFactory factory)
 
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
 
-        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "hod@pms.local");
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "faculty1@pms.local");
 
         using var submission = await TestApi.SendAsync(
             client,

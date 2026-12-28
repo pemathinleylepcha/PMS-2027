@@ -360,7 +360,7 @@ public sealed class FormsController(
         return Created(new Uri($"/api/forms/uploads/{result.Value.Id}", UriKind.Relative), ToResponse(result.Value));
     }
 
-    /// <summary>Returns upload metadata to its owner or to an administrator.</summary>
+    /// <summary>Returns upload metadata to its owner, an author, or anyone above the owner in the tree.</summary>
     [HttpGet("uploads/{id:guid}")]
     [ProducesResponseType<FormUploadResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -373,7 +373,8 @@ public sealed class FormsController(
             return Failure(result);
         }
 
-        if (!CanAuthorForms() && result.Value.UploadedByUserId != User.GetUserId())
+        if (!CanAuthorForms()
+            && !await CanReadSubmissionAsync(result.Value.UploadedByUserId, cancellationToken).ConfigureAwait(false))
         {
             return NotFound();
         }
@@ -381,7 +382,7 @@ public sealed class FormsController(
         return Ok(ToResponse(result.Value));
     }
 
-    /// <summary>Streams an uploaded file to its owner or to an administrator.</summary>
+    /// <summary>Streams an uploaded file to its owner, an author, or anyone above the owner in the tree.</summary>
     [HttpGet("uploads/{id:guid}/content")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -394,7 +395,8 @@ public sealed class FormsController(
             return Failure(result);
         }
 
-        if (!CanAuthorForms() && result.Value.Detail.UploadedByUserId != User.GetUserId())
+        if (!CanAuthorForms()
+            && !await CanReadSubmissionAsync(result.Value.Detail.UploadedByUserId, cancellationToken).ConfigureAwait(false))
         {
             await result.Value.Content.DisposeAsync().ConfigureAwait(false);
 

@@ -6,6 +6,7 @@ import {
   recordReviewerDecision,
   submitAppraiserAssessment,
   type AppraisalDetail,
+  type FormFieldSchema,
   type FormSchema,
 } from '../api/client'
 import { useAuth } from '../auth/context'
@@ -45,6 +46,7 @@ function AppraisalBody({ appraisal, onChanged }: { appraisal: AppraisalDetail; o
   const isAppraiser = user?.id === appraisal.appraiserUserId
   const isFaculty = user?.id === appraisal.facultyUserId
   const isReviewer = user?.id === appraisal.reviewerUserId
+  const canScore = isAppraiser && appraisal.status === 'SubmittedToHod'
 
   const schema = template.result.state === 'ready' ? template.result.data.schema : null
   const selfScore = schema ? scoreForm(schema, appraisal.selfData) : null
@@ -93,10 +95,6 @@ function AppraisalBody({ appraisal, onChanged }: { appraisal: AppraisalDetail; o
         </p>
       )}
 
-      {isAppraiser && appraisal.status === 'SubmittedToHod' && schema && (
-        <AppraiserForm appraisal={appraisal} schema={schema} onDone={onChanged} />
-      )}
-
       {isFaculty && appraisal.status === 'HodAssessmentCompleted' && (
         <FacultyDecision appraisal={appraisal} onDone={onChanged} />
       )}
@@ -106,67 +104,14 @@ function AppraisalBody({ appraisal, onChanged }: { appraisal: AppraisalDetail; o
       )}
 
       {schema ? (
-        schema.sections.map((section, index) => (
-          <section
-            key={section.id}
-            className={`section-card section-card--tone-${(index % 5) + 1}`}
-            aria-labelledby={`${section.id}-title`}
-          >
-            <div className="section-card__head">
-              <span className="section-card__icon">{index + 1}</span>
-              <h2 className="section-card__title" id={`${section.id}-title`}>
-                {section.title}
-              </h2>
-              {section.weightage !== undefined && (
-                <span className="section-card__weight">{section.weightage}% weight</span>
-              )}
-              {selfScore && (
-                <span className="section-card__total">
-                  A {formatScore(selfScore.sections.find((s) => s.id === section.id)?.weighted ?? 0)}
-                  {appraiserScore && (
-                    <>
-                      {' · '}B{' '}
-                      {formatScore(appraiserScore.sections.find((s) => s.id === section.id)?.weighted ?? 0)}
-                    </>
-                  )}
-                </span>
-              )}
-            </div>
-
-            <table className="questions">
-              <thead>
-                <tr>
-                  <th scope="col">#</th>
-                  <th scope="col">Question</th>
-                  <th scope="col">Marks</th>
-                  <th scope="col">Self appraisal (A)</th>
-                  <th scope="col">Appraiser (B)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {section.fields.map((field, fieldIndex) => (
-                  <tr key={field.name}>
-                    <td className="questions__index">{fieldIndex + 1}</td>
-                    <th scope="row" className="questions__label">
-                      {field.label}
-                    </th>
-                    <td className="questions__marks">{field.maxMarks ?? '—'}</td>
-                    <td className="questions__answer">
-                      <ProofValue value={appraisal.selfData[field.name]} />
-                    </td>
-                    <td className="questions__answer">
-                      {appraisal.appraiserData ? (
-                        <ProofValue value={appraisal.appraiserData[field.name]} />
-                      ) : (
-                        <span className="muted">Not scored yet</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        ))
+        <AppraisalTable
+          appraisal={appraisal}
+          schema={schema}
+          canScore={canScore}
+          selfScore={selfScore}
+          appraiserScore={appraiserScore}
+          onDone={onChanged}
+        />
       ) : (
         <p className="muted">Loading the form...</p>
       )}
@@ -174,13 +119,19 @@ function AppraisalBody({ appraisal, onChanged }: { appraisal: AppraisalDetail; o
   )
 }
 
-function AppraiserForm({
+function AppraisalTable({
   appraisal,
   schema,
+  canScore,
+  selfScore,
+  appraiserScore,
   onDone,
 }: {
   appraisal: AppraisalDetail
   schema: FormSchema
+  canScore: boolean
+  selfScore: ReturnType<typeof scoreForm> | null
+  appraiserScore: ReturnType<typeof scoreForm> | null
   onDone: () => void
 }) {
   const [values, setValues] = useState<Record<string, string>>({})
@@ -217,12 +168,13 @@ function AppraiserForm({
   }
 
   return (
-    <section className="panel" aria-labelledby="b-heading">
-      <h2 id="b-heading">Your assessment (B)</h2>
-      <p className="muted">
-        Score {appraisal.facultyEmail} against the same form. Their self-appraisal is shown beside each
-        question so you can compare.
-      </p>
+    <form onSubmit={onSubmit}>
+      {canScore && (
+        <p className="notice">
+          Score each question in the Appraiser column beside the self-appraisal, then submit once at the
+          end.
+        </p>
+      )}
 
       {error && (
         <p className="notice notice--danger" role="alert">
@@ -230,38 +182,131 @@ function AppraiserForm({
         </p>
       )}
 
-      <form onSubmit={onSubmit}>
-        {schema.sections.map((section) => (
-          <fieldset key={section.id} className="fieldset">
-            <legend>{section.title}</legend>
-            {section.fields.map((field) => (
-              <label key={field.name} className="field">
-                <span className="field__label">
-                  {field.label}
-                  {field.maxMarks !== undefined && (
-                    <span className="muted"> (max {field.maxMarks})</span>
-                  )}
-                </span>
-                <input
-                  className="input"
-                  type={field.type === 'number' ? 'number' : 'text'}
-                  step={field.type === 'number' ? 'any' : undefined}
-                  max={field.type === 'number' ? field.maxMarks : undefined}
-                  value={values[field.name] ?? ''}
-                  onChange={(event) =>
-                    setValues((current) => ({ ...current, [field.name]: event.target.value }))
-                  }
-                />
-              </label>
-            ))}
-          </fieldset>
-        ))}
+      {schema.sections.map((section, index) => (
+        <section
+          key={section.id}
+          className={`section-card section-card--tone-${(index % 5) + 1}`}
+          aria-labelledby={`${section.id}-title`}
+        >
+          <div className="section-card__head">
+            <span className="section-card__icon">{index + 1}</span>
+            <h2 className="section-card__title" id={`${section.id}-title`}>
+              {section.title}
+            </h2>
+            {section.weightage !== undefined && (
+              <span className="section-card__weight">{section.weightage}% weight</span>
+            )}
+            {selfScore && (
+              <span className="section-card__total">
+                A {formatScore(selfScore.sections.find((s) => s.id === section.id)?.weighted ?? 0)}
+                {appraiserScore && (
+                  <>
+                    {' · '}B{' '}
+                    {formatScore(appraiserScore.sections.find((s) => s.id === section.id)?.weighted ?? 0)}
+                  </>
+                )}
+              </span>
+            )}
+          </div>
 
-        <button type="submit" className="button" disabled={busy}>
-          {busy ? 'Saving...' : 'Submit assessment'}
-        </button>
-      </form>
-    </section>
+          <table className="questions">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Question</th>
+                <th scope="col">Marks</th>
+                <th scope="col">Self appraisal (A)</th>
+                <th scope="col">Appraiser (B)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {section.fields.map((field, fieldIndex) => (
+                <tr key={field.name}>
+                  <td className="questions__index">{fieldIndex + 1}</td>
+                  <th scope="row" className="questions__label">
+                    {field.label}
+                  </th>
+                  <td className="questions__marks">{field.maxMarks ?? '—'}</td>
+                  <td className="questions__answer">
+                    <ProofValue value={appraisal.selfData[field.name]} />
+                  </td>
+                  <td className="questions__answer">
+                    {canScore ? (
+                      <AppraiserInput
+                        field={field}
+                        value={values[field.name] ?? ''}
+                        onChange={(next) =>
+                          setValues((current) => ({ ...current, [field.name]: next }))
+                        }
+                      />
+                    ) : appraisal.appraiserData ? (
+                      <ProofValue value={appraisal.appraiserData[field.name]} />
+                    ) : (
+                      <span className="muted">Not scored yet</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+
+      {canScore && (
+        <div className="actions">
+          <button type="submit" className="button" disabled={busy}>
+            {busy ? 'Saving...' : 'Submit assessment'}
+          </button>
+        </div>
+      )}
+    </form>
+  )
+}
+
+function AppraiserInput({
+  field,
+  value,
+  onChange,
+}: {
+  field: FormFieldSchema
+  value: string
+  onChange: (next: string) => void
+}) {
+  if (field.type === 'number') {
+    return (
+      <input
+        className="input input--inline"
+        type="number"
+        step="any"
+        min={0}
+        max={field.maxMarks}
+        aria-label={`Appraiser marks for ${field.label}`}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )
+  }
+
+  if (field.type === 'textarea') {
+    return (
+      <textarea
+        className="input input--inline"
+        rows={2}
+        aria-label={`Appraiser remark for ${field.label}`}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )
+  }
+
+  return (
+    <input
+      className="input input--inline"
+      type="text"
+      aria-label={`Appraiser answer for ${field.label}`}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   )
 }
 

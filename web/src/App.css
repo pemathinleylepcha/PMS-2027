@@ -518,6 +518,13 @@ input[type='checkbox'] {
   margin-top: 0.8rem;
 }
 
+.input--inline {
+  width: 100%;
+  min-width: 5.5rem;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.9rem;
+}
+
 .field {
   display: grid;
   gap: 0.3rem;
