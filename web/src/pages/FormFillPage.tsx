@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ApiError, getTemplate, submitForm, type FormSchema } from '../api/client'
 import { FieldInput } from '../components/FieldInput'
 import { useAsync } from '../hooks/useAsync'
+import { formatScore, scoreForm } from '../lib/scoring'
 import { navigate } from '../router'
 
 export function FormFillPage({ templateId }: { templateId: string }) {
@@ -60,10 +61,8 @@ export function FormFillPage({ templateId }: { templateId: string }) {
 
   const detail = template.result.data
   const schema = detail.schema
-  const totalMarks = schema.sections.reduce(
-    (sum, section) => sum + section.fields.reduce((inner, field) => inner + (field.maxMarks ?? 0), 0),
-    0,
-  )
+  const score = scoreForm(schema, answers)
+  const sectionScores = new Map(score.sections.map((section) => [section.id, section]))
 
   return (
     <form className="assessment" onSubmit={onSubmit} noValidate>
@@ -109,7 +108,8 @@ export function FormFillPage({ templateId }: { templateId: string }) {
               <span className="section-card__weight">{section.weightage}% weight</span>
             )}
             <span className="section-card__total">
-              {section.fields.reduce((sum, field) => sum + (field.maxMarks ?? 0), 0)} marks
+              {formatScore(sectionScores.get(section.id)?.earned ?? 0)} /{' '}
+              {sectionScores.get(section.id)?.max ?? 0} marks
             </span>
           </div>
 
@@ -147,8 +147,13 @@ export function FormFillPage({ templateId }: { templateId: string }) {
       ))}
 
       <div className="total-bar">
-        <span>Total marks</span>
-        <strong>{totalMarks}</strong>
+        <span>Weighted score</span>
+        <strong>
+          {formatScore(score.total)} of {formatScore(score.maxTotal)}
+        </strong>
+        <span className="total-bar__hint">
+          Each section&apos;s marks are scaled by its weightage, so the total is out of 100.
+        </span>
       </div>
 
       {formError && (

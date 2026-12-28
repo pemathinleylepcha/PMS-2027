@@ -1,6 +1,7 @@
 import { getSubmission, getTemplate, type FormSubmission } from '../api/client'
 import { useAsync } from '../hooks/useAsync'
 import { formatDateTime } from '../lib/format'
+import { formatScore, scoreForm } from '../lib/scoring'
 import { navigate } from '../router'
 
 export function SubmissionDetailPage({ submissionId }: { submissionId: string }) {
@@ -28,6 +29,13 @@ export function SubmissionDetailPage({ submissionId }: { submissionId: string })
 function SubmissionBody({ submission }: { submission: FormSubmission }) {
   const template = useAsync(() => getTemplate(submission.templateId), [submission.templateId])
 
+  const score =
+    template.result.state === 'ready'
+      ? scoreForm(template.result.data.schema, submission.data)
+      : null
+
+  const sectionScores = new Map((score?.sections ?? []).map((section) => [section.id, section]))
+
   return (
     <>
       <header className="page__head">
@@ -44,6 +52,18 @@ function SubmissionBody({ submission }: { submission: FormSubmission }) {
         </button>
       </header>
 
+      {score && (
+        <div className="total-bar">
+          <span>Weighted score</span>
+          <strong>
+            {formatScore(score.total)} of {formatScore(score.maxTotal)}
+          </strong>
+          <span className="total-bar__hint">
+            Each section&apos;s marks are scaled by its weightage, so the total is out of 100.
+          </span>
+        </div>
+      )}
+
       {template.result.state === 'ready' ? (
         template.result.data.schema.sections.map((section, index) => (
           <section
@@ -58,6 +78,13 @@ function SubmissionBody({ submission }: { submission: FormSubmission }) {
               </h2>
               {section.weightage !== undefined && (
                 <span className="section-card__weight">{section.weightage}% weight</span>
+              )}
+              {sectionScores.has(section.id) && (
+                <span className="section-card__total">
+                  {formatScore(sectionScores.get(section.id)?.earned ?? 0)} /{' '}
+                  {sectionScores.get(section.id)?.max ?? 0} marks ·{' '}
+                  {formatScore(sectionScores.get(section.id)?.weighted ?? 0)} weighted
+                </span>
               )}
             </div>
 
