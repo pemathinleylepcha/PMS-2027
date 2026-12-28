@@ -69,12 +69,12 @@ public sealed class FormStoreTests
         await submissions.AddAsync(submission, CancellationToken.None);
         fixture.Db.ChangeTracker.Clear();
 
-        var own = await submissions.ListAsync(submitterId, CancellationToken.None);
+        var own = await submissions.ListAsync([submitterId], CancellationToken.None);
 
         Assert.Single(own);
         Assert.Equal("faculty@pms.local", own[0].SubmittedByEmail);
 
-        Assert.Empty(await submissions.ListAsync(Guid.CreateVersion7(), CancellationToken.None));
+        Assert.Empty(await submissions.ListAsync([Guid.CreateVersion7()], CancellationToken.None));
         Assert.Single(await submissions.ListAsync(null, CancellationToken.None));
     }
 

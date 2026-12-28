@@ -4,6 +4,7 @@ using PMS.Application.Forms;
 using PMS.Application.Identity;
 using PMS.Domain.Appraisals;
 using PMS.Domain.Forms;
+using System.Text.Json;
 
 namespace PMS.Application.Appraisals;
 
@@ -98,6 +99,61 @@ public sealed class AppraisalService(
         await appraisals.AddAsync(appraisal, cancellationToken).ConfigureAwait(false);
 
         return new AppraisalResult<AppraisalDetail>(await ToDetailAsync(appraisal, cancellationToken).ConfigureAwait(false));
+    }
+
+    public async Task EnsureForSubmissionAsync(
+        Guid submissionId,
+        Guid facultyUserId,
+        string facultyEmail,
+        CancellationToken cancellationToken)
+    {
+        var faculty = await directory.GetAsync(facultyUserId, cancellationToken).ConfigureAwait(false);
+
+        if (!faculty.Succeeded || faculty.Value?.AppraiserUserId is not { } appraiserUserId)
+        {
+            return;
+        }
+
+        var submission = await forms.GetSubmissionAsync(submissionId, cancellationToken).ConfigureAwait(false);
+
+        if (!submission.Succeeded || submission.Value is null)
+        {
+            return;
+        }
+
+        var existing = await appraisals
+            .ListAsync(facultyUserId, null, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (existing.Any(item => item.TemplateId == submission.Value.TemplateId && item.IsOpen))
+        {
+            return;
+        }
+
+        var data = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(submission.Value.DataJson)
+            ?? [];
+
+        var score = await ScoreAsync(submission.Value.TemplateId, data, cancellationToken).ConfigureAwait(false);
+
+        var now = clock.UtcNow;
+
+        var appraisal = new Appraisal
+        {
+            FacultyUserId = facultyUserId,
+            FacultyEmail = facultyEmail,
+            AppraiserUserId = appraiserUserId,
+            ReviewerUserId = faculty.Value.ReviewerUserId,
+            TemplateId = submission.Value.TemplateId,
+            TemplateKey = submission.Value.TemplateKey,
+            TemplateVersion = submission.Value.TemplateVersion,
+            SelfSubmissionId = submission.Value.Id,
+            Status = AppraisalStatus.SubmittedToHod,
+            SelfScore = score ?? 0m,
+            CreatedAt = now,
+            ModifiedAt = now
+        };
+
+        await appraisals.AddAsync(appraisal, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<AppraisalResult<AppraisalDetail>> SubmitAppraiserAssessmentAsync(

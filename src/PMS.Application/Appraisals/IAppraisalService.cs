@@ -11,6 +11,17 @@ public interface IAppraisalService
         StartAppraisalCommand command,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Creates the appraisal record for a submission that was already stored, when the submitter has an
+    /// appraiser and no open appraisal exists for the same form. Idempotent, so a plain form submission
+    /// still puts the self-appraisal in front of the appraiser.
+    /// </summary>
+    Task EnsureForSubmissionAsync(
+        Guid submissionId,
+        Guid facultyUserId,
+        string facultyEmail,
+        CancellationToken cancellationToken);
+
     /// <summary>Submits the appraiser's assessment (B) for an appraisal awaiting one.</summary>
     Task<AppraisalResult<AppraisalDetail>> SubmitAppraiserAssessmentAsync(
         SubmitAppraiserAssessmentCommand command,

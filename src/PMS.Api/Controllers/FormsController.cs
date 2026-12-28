@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PMS.Api.Authentication;
 using PMS.Api.Contracts.Forms;
+using PMS.Application.Appraisals;
 using PMS.Application.Forms;
+using PMS.Application.Identity;
 using PMS.Domain.Forms;
 using PMS.Domain.Identity;
 
@@ -18,7 +20,10 @@ namespace PMS.Api.Controllers;
 [Route("api/forms")]
 [Authorize]
 [Tags("Forms")]
-public sealed class FormsController(IFormService forms) : ControllerBase
+public sealed class FormsController(
+    IFormService forms,
+    IUserDirectory directory,
+    IAppraisalService appraisals) : ControllerBase
 {
     /// <summary>The field types a template may use.</summary>
     [HttpGet("field-types")]
@@ -195,33 +200,52 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
+        // A stored self-appraisal must reach the appraiser even when it was submitted from the plain
+        // form page, so the appraisal record is created here rather than only through /api/appraisals.
+        await appraisals
+            .EnsureForSubmissionAsync(result.Value.Id, userId.Value, email, cancellationToken)
+            .ConfigureAwait(false);
+
         return Created(
             new Uri($"/api/forms/submissions/{result.Value.Id}", UriKind.Relative),
             ToResponse(result.Value));
     }
 
-    /// <summary>Lists submissions: the caller's own, or every submission for an administrator.</summary>
+    /// <summary>
+    /// Lists submissions: the caller's own plus everyone below them in the reporting tree, or every
+    /// submission for an oversight role. An appraiser therefore sees the self-appraisals of the people
+    /// they appraise.
+    /// </summary>
     [HttpGet("submissions")]
     [ProducesResponseType<IReadOnlyList<FormSubmissionResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<FormSubmissionResponse>>> ListSubmissionsAsync(
         CancellationToken cancellationToken)
     {
-        var isAdministrator = CanAuthorForms();
+        var isOversight = CanAuthorForms();
         var userId = User.GetUserId();
 
-        if (!isAdministrator && userId is null)
+        if (!isOversight && userId is null)
         {
             return Unauthorized();
         }
 
+        IReadOnlyCollection<Guid>? scope = null;
+
+        if (!isOversight && userId is { } callerId)
+        {
+            var team = await directory.SubtreeAsync(callerId, cancellationToken).ConfigureAwait(false);
+
+            scope = [callerId, .. team.Select(member => member.Id)];
+        }
+
         var submissions = await forms
-            .ListSubmissionsAsync(isAdministrator ? null : userId, cancellationToken)
+            .ListSubmissionsAsync(scope, cancellationToken)
             .ConfigureAwait(false);
 
         return Ok(submissions.Select(ToResponse).ToArray());
     }
 
-    /// <summary>Returns one submission to its owner or to an administrator.</summary>
+    /// <summary>Returns one submission to its owner, to an appraiser above them, or to an oversight role.</summary>
     [HttpGet("submissions/{id:guid}")]
     [ProducesResponseType<FormSubmissionResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -236,12 +260,34 @@ public sealed class FormsController(IFormService forms) : ControllerBase
             return Failure(result);
         }
 
-        if (!CanAuthorForms() && result.Value.SubmittedByUserId != User.GetUserId())
+        if (!CanAuthorForms() && !await CanReadSubmissionAsync(result.Value.SubmittedByUserId, cancellationToken)
+                .ConfigureAwait(false))
         {
             return NotFound();
         }
 
         return Ok(ToResponse(result.Value));
+    }
+
+    /// <summary>
+    /// True when the caller submitted the answer themselves or sits above the submitter in the reporting
+    /// tree, which is what lets an appraiser open the self-appraisal they have to score.
+    /// </summary>
+    private async Task<bool> CanReadSubmissionAsync(Guid submittedByUserId, CancellationToken cancellationToken)
+    {
+        if (User.GetUserId() is not { } callerId)
+        {
+            return false;
+        }
+
+        if (callerId == submittedByUserId)
+        {
+            return true;
+        }
+
+        var team = await directory.SubtreeAsync(callerId, cancellationToken).ConfigureAwait(false);
+
+        return team.Any(member => member.Id == submittedByUserId);
     }
 
     /// <summary>

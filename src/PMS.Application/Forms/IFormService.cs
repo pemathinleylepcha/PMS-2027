@@ -24,7 +24,9 @@ public interface IFormService
 
     Task<FormResult<FormSubmissionDetail>> SubmitAsync(SubmitFormCommand command, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<FormSubmissionDetail>> ListSubmissionsAsync(Guid? submittedByUserId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<FormSubmissionDetail>> ListSubmissionsAsync(
+        IReadOnlyCollection<Guid>? submittedByUserIds,
+        CancellationToken cancellationToken);
 
     Task<FormResult<FormSubmissionDetail>> GetSubmissionAsync(Guid submissionId, CancellationToken cancellationToken);
 

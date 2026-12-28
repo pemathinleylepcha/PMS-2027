@@ -243,10 +243,10 @@ public sealed class FormService(
     }
 
     public async Task<IReadOnlyList<FormSubmissionDetail>> ListSubmissionsAsync(
-        Guid? submittedByUserId,
+        IReadOnlyCollection<Guid>? submittedByUserIds,
         CancellationToken cancellationToken)
     {
-        var all = await submissions.ListAsync(submittedByUserId, cancellationToken).ConfigureAwait(false);
+        var all = await submissions.ListAsync(submittedByUserIds, cancellationToken).ConfigureAwait(false);
 
         return all.Select(ToDetail).ToArray();
     }

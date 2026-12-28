@@ -21,10 +21,12 @@ public sealed class InMemoryFormSubmissionStore : IFormSubmissionStore
     public Task<FormSubmission?> FindByIdAsync(Guid submissionId, CancellationToken cancellationToken) =>
         Task.FromResult(_submissions.GetValueOrDefault(submissionId));
 
-    public Task<IReadOnlyList<FormSubmission>> ListAsync(Guid? submittedByUserId, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<FormSubmission>> ListAsync(
+        IReadOnlyCollection<Guid>? submittedByUserIds,
+        CancellationToken cancellationToken)
     {
         IReadOnlyList<FormSubmission> all = _submissions.Values
-            .Where(submission => submittedByUserId is null || submission.SubmittedByUserId == submittedByUserId)
+            .Where(submission => submittedByUserIds is null || submittedByUserIds.Contains(submission.SubmittedByUserId))
             .OrderByDescending(submission => submission.SubmittedAt)
             .ToArray();
 

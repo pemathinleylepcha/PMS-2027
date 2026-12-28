@@ -24,14 +24,16 @@ public sealed class EfFormSubmissionStore(PmsDbContext db) : IFormSubmissionStor
             .ConfigureAwait(false);
 
     public async Task<IReadOnlyList<FormSubmission>> ListAsync(
-        Guid? submittedByUserId,
+        IReadOnlyCollection<Guid>? submittedByUserIds,
         CancellationToken cancellationToken)
     {
         var query = db.FormSubmissions.AsNoTracking();
 
-        if (submittedByUserId is not null)
+        if (submittedByUserIds is not null)
         {
-            query = query.Where(submission => submission.SubmittedByUserId == submittedByUserId);
+            var ids = submittedByUserIds.ToArray();
+
+            query = query.Where(submission => ids.Contains(submission.SubmittedByUserId));
         }
 
         var results = await query.ToListAsync(cancellationToken).ConfigureAwait(false);
