@@ -39,7 +39,7 @@ public sealed class FormViewTests(PmsApiFactory factory)
 
         var html = await response.Content.ReadAsStringAsync();
 
-        Assert.Contains("<h1>Forms</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1>Appraisal form</h1>", html, StringComparison.Ordinal);
         Assert.Contains(template.Title, html, StringComparison.Ordinal);
         Assert.Contains($"/forms/{template.Id}", html, StringComparison.Ordinal);
     }

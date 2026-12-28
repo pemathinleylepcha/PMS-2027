@@ -60,7 +60,8 @@ public sealed record SubmitFormCommand(
     Guid TemplateId,
     IReadOnlyDictionary<string, JsonElement> Data,
     Guid SubmittedByUserId,
-    string SubmittedByEmail);
+    string SubmittedByEmail,
+    bool RequireProof = true);
 
 /// <summary>A template as it appears in a list.</summary>
 public sealed record FormTemplateSummary(

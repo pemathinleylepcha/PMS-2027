@@ -147,6 +147,10 @@ function AppraisalTable({
 
     for (const section of schema.sections) {
       for (const field of section.fields) {
+        if (field.type === 'proof') {
+          continue
+        }
+
         const raw = values[field.name]
 
         if (raw === undefined || raw.trim() === '') {
@@ -284,6 +288,14 @@ function AppraiserInput({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+    )
+  }
+
+  if (field.type === 'proof') {
+    return (
+      <span className="muted" title="Only the person being appraised supplies evidence">
+        —
+      </span>
     )
   }
 

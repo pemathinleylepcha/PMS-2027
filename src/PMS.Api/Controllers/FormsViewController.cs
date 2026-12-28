@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PMS.Api.Authentication;
 using PMS.Api.Models;
+using PMS.Application.Appraisals;
 using PMS.Application.Forms;
 using PMS.Application.Identity;
 using PMS.Domain.Forms;
@@ -16,7 +17,10 @@ namespace PMS.Api.Controllers;
 /// validated by <see cref="IFormService"/> against the published schema, never by the page.
 /// </summary>
 [Route("forms")]
-public sealed class FormsViewController(IFormService forms, IUserDirectory directory) : Controller
+public sealed class FormsViewController(
+    IFormService forms,
+    IUserDirectory directory,
+    IAppraisalService appraisals) : Controller
 {
     /// <summary>
     /// Lists published templates. A signed-in person sees only the form assigned to them, because a
@@ -32,14 +36,18 @@ public sealed class FormsViewController(IFormService forms, IUserDirectory direc
 
         if (profile is null || CanAuthorForms())
         {
-            return View(templates);
+            return View(new FormsIndexView(templates, []));
         }
 
         var assigned = templates
             .Where(template => IsAssigned(profile, template.Id, template.Key))
             .ToArray();
 
-        return View(assigned);
+        var mine = await appraisals
+            .ListAsync(profile.Id, null, cancellationToken)
+            .ConfigureAwait(false);
+
+        return View(new FormsIndexView(assigned, mine));
     }
 
     /// <summary>Renders one published template as plain fields.</summary>

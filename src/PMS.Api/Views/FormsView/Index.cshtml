@@ -1,19 +1,18 @@
-@model IReadOnlyList<FormTemplateSummary>
+@model FormsIndexView
 @{
     ViewData["Title"] = "Forms";
 }
 
 <div class="page-head">
-    <span class="eyebrow">Published forms</span>
-    <h1>Forms</h1>
-    <p>Open a form to fill it in. Each one is versioned, so an answer is always checked against the
-        version it was submitted to.</p>
+    <span class="eyebrow">Your form</span>
+    <h1>Appraisal form</h1>
+    <p>One form is assigned to you. You do not choose between forms, and it opens once.</p>
 </div>
 
-@if (Model.Count == 0)
+@if (Model.Templates.Count == 0)
 {
     <div class="card table-empty">
-        <p>No published forms yet. A form appears here once an administrator publishes it.</p>
+        <p>No form is assigned to you yet. An administrator assigns one before you can self-appraise.</p>
     </div>
 }
 else
@@ -26,18 +25,35 @@ else
                     <th scope="col">Key</th>
                     <th scope="col">Version</th>
                     <th scope="col">Fields</th>
-                    <th scope="col">Published</th>
+                    <th scope="col">Self (A)</th>
+                    <th scope="col">Appraiser (B)</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
-                @foreach (var template in Model)
+                @foreach (var template in Model.Templates)
                 {
+                    var appraisal = Model.For(template.Key);
+
                     <tr>
-                        <td><a href="/forms/@template.Id">@template.Title</a></td>
+                        <td>@template.Title</td>
                         <td><code>@template.Key</code></td>
                         <td class="is-numeric">@template.Version</td>
                         <td class="is-numeric">@template.FieldCount</td>
-                        <td class="is-numeric">@template.PublishedAt</td>
+                        <td class="is-numeric">@(appraisal is null ? "—" : appraisal.SelfScore.ToString("0.##"))</td>
+                        <td class="is-numeric">@(appraisal?.AppraiserScore is null ? "—" : appraisal.AppraiserScore.Value.ToString("0.##"))</td>
+                        <td>@(appraisal is null ? template.PublishedAt : appraisal.Status)</td>
+                        <td>
+                            @if (appraisal is null)
+                            {
+                                <a class="button" href="/forms/@template.Id">Self-appraise</a>
+                            }
+                            else
+                            {
+                                <a class="button button--ghost" href="/appraisals/@appraisal.Id">View appraisal</a>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>

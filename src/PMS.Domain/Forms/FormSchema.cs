@@ -79,7 +79,9 @@ public sealed class FormSchema
     /// required values, wrong JSON kinds and values outside a select's options are all rejected here,
     /// independently of anything the client did.
     /// </summary>
-    public IReadOnlyDictionary<string, string[]> ValidateSubmission(IReadOnlyDictionary<string, JsonElement> values)
+    public IReadOnlyDictionary<string, string[]> ValidateSubmission(
+        IReadOnlyDictionary<string, JsonElement> values,
+        bool requireProof = true)
     {
         ArgumentNullException.ThrowIfNull(values);
 
@@ -95,6 +97,11 @@ public sealed class FormSchema
                 continue;
             }
 
+            if (!requireProof && field.Type == FormFieldType.Proof)
+            {
+                continue;
+            }
+
             if (field.ReadOnly)
             {
                 AddError(errors, name, "This field is read-only and is supplied by the server.");
@@ -107,6 +114,11 @@ public sealed class FormSchema
         foreach (var field in Fields)
         {
             if (!field.Required || field.ReadOnly)
+            {
+                continue;
+            }
+
+            if (!requireProof && field.Type == FormFieldType.Proof)
             {
                 continue;
             }

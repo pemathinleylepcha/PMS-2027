@@ -208,7 +208,7 @@ public sealed class FormService(
                 });
         }
 
-        var errors = parsed.Schema.ValidateSubmission(command.Data);
+        var errors = parsed.Schema.ValidateSubmission(command.Data, command.RequireProof);
 
         if (errors.Count > 0)
         {

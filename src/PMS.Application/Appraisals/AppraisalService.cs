@@ -200,7 +200,8 @@ public sealed class AppraisalService(
                 appraisal.TemplateId,
                 command.Data,
                 command.ActorUserId,
-                command.ActorEmail),
+                command.ActorEmail,
+                RequireProof: false),
             cancellationToken).ConfigureAwait(false);
 
         if (!submitted.Succeeded || submitted.Value is null)

@@ -143,6 +143,30 @@ public sealed class FormComponentTests
         Assert.Contains("attachment", errors.Keys, StringComparer.Ordinal);
     }
 
+    [Fact]
+    public void An_appraiser_assessment_does_not_require_proof()
+    {
+        var schema = ParseSchema();
+
+        var errors = schema.ValidateSubmission(
+            Answers(("score", Number(3.75m))),
+            requireProof: false);
+
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void An_appraiser_assessment_still_requires_the_other_fields()
+    {
+        var schema = ParseSchema();
+
+        var errors = schema.ValidateSubmission(
+            Answers(("score", Number(3.75m))),
+            requireProof: false);
+
+        Assert.DoesNotContain("score", errors.Keys, StringComparer.Ordinal);
+    }
+
     private static FormSchema ParseSchema()
     {
         var result = FormSchema.Parse(ComponentSchema);
