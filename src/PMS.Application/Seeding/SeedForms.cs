@@ -5,9 +5,9 @@ using System.Text.Json;
 namespace PMS.Application.Seeding;
 
 /// <summary>
-/// The master appraisal form and the ten variants derived from it. The sections and questions come
-/// from <see cref="QuestionBank"/>; only the section weightages differ per variant, and a variant may
-/// drop a section entirely (a teaching-only role carries no research section). Each variant's
+/// The master appraisal form and the nine institute form codes derived from it. The sections and
+/// questions come from <see cref="QuestionBank"/>; only the section weightages differ per code, and a
+/// code may drop a section entirely (a non-clinical role carries no service section). Each code's
 /// weightages total 100.
 /// </summary>
 public static class SeedForms
@@ -35,74 +35,11 @@ public static class SeedForms
     ];
 
     /// <summary>
-    /// Ten variants. The first keeps the master's own weighting; the rest shift emphasis between
-    /// sections, and <c>teaching-only</c> drops research altogether and redistributes its weight.
+    /// The institute's nine form codes. A section weighted zero is left out of the form rather than
+    /// carried at zero, so a non-clinical role is never asked for service evidence.
     /// </summary>
     public static IReadOnlyList<FormVariant> Variants { get; } =
     [
-        new("appraisal-assistant-professor", "Faculty Appraisal — Assistant Professor",
-            "Balanced appraisal for a teaching and research role.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 30, ["research"] = 25, ["service"] = 15, ["administration"] = 10, ["competencies"] = 20
-            }),
-        new("appraisal-associate-professor", "Faculty Appraisal — Associate Professor",
-            "More weight on teaching, with research still central.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 30, ["research"] = 30, ["service"] = 10, ["administration"] = 10, ["competencies"] = 20
-            }),
-        new("appraisal-professor", "Faculty Appraisal — Professor",
-            "Research-led appraisal for a senior professorial role.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 25, ["research"] = 35, ["service"] = 10, ["administration"] = 15, ["competencies"] = 15
-            }),
-        new("appraisal-teaching-only", "Faculty Appraisal — Teaching Only",
-            "No research section; its weight is redistributed across teaching and mentoring.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 45, ["service"] = 20, ["administration"] = 10, ["competencies"] = 25
-            }),
-        new("appraisal-research-intensive", "Faculty Appraisal — Research Intensive",
-            "Research dominates, for a funded research position.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 15, ["research"] = 50, ["service"] = 10, ["administration"] = 10, ["competencies"] = 15
-            }),
-        new("appraisal-hod", "Faculty Appraisal — Head of Department",
-            "Service and administration carry more weight for a departmental head.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 20, ["research"] = 20, ["service"] = 15, ["administration"] = 30, ["competencies"] = 15
-            }),
-        new("appraisal-dean", "Faculty Appraisal — Dean",
-            "Administration is the largest single section for a dean.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 10, ["research"] = 15, ["service"] = 15, ["administration"] = 45, ["competencies"] = 15
-            }),
-        new("appraisal-lab-instructor", "Faculty Appraisal — Lab Instructor",
-            "Teaching and practical delivery lead; research is a small share.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 40, ["research"] = 5, ["service"] = 20, ["administration"] = 10, ["competencies"] = 25
-            }),
-        new("appraisal-visiting-faculty", "Faculty Appraisal — Visiting Faculty",
-            "Teaching and development lead, with lighter service duties.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 35, ["research"] = 15, ["service"] = 20, ["administration"] = 10, ["competencies"] = 20
-            }),
-        new("appraisal-probationer", "Faculty Appraisal — Probationer",
-            "Development weighted up for a faculty member in probation.",
-            new Dictionary<string, int>(StringComparer.Ordinal)
-            {
-                ["academic"] = 35, ["research"] = 20, ["service"] = 15, ["administration"] = 10, ["competencies"] = 20
-            }),
-
-        // The institute's own form codes. A section weighted zero is left out of the form rather than
-        // carried at zero, so a non-clinical role is never asked for service evidence.
         new("ncap001", "NCAP001 — Non Clinical assistant Prof & Prof without add",
             "Non-clinical assistant professor and professor without an additional qualification.",
             new Dictionary<string, int>(StringComparer.Ordinal)

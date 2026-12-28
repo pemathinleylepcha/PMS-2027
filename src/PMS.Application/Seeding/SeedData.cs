@@ -82,7 +82,7 @@ public static class SeedData
             ReportsToEmail: "hod@pms.local",
             AppraiserEmail: "hod@pms.local",
             ReviewerEmail: "dean@pms.local",
-            AssignedFormKey: "appraisal-teaching-only"),
+            AssignedFormKey: "ncap001"),
         new(
             "hr@pms.local",
             "HR Officer",
@@ -242,7 +242,7 @@ public static class SeedData
                 reportsTo: $"appraiser{appraiser}@pms.local",
                 appraiser: $"appraiser{appraiser}@pms.local",
                 reviewer: "dean@pms.local",
-                formKey: "appraisal-teaching-only"));
+                formKey: "ncap001"));
         }
 
         return users;

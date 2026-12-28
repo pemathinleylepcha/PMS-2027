@@ -33,14 +33,14 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var templateId = await TemplateIdAsync(client, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, "ncap001");
         var appraiserId = await UserIdAsync(client, token, "hod@pms.local");
 
         var created = await TestApi.PostAsync<AppraisalDto>(
             client,
             token,
             "/api/appraisals",
-            new { templateId, data = SelfAnswersWithoutResearch() });
+            new { templateId, data = SelfAnswers() });
 
         Assert.NotNull(created);
         Assert.Equal("SubmittedToHod", created.Status);
@@ -55,7 +55,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-assistant-professor");
+        var appraisal = await StartAsync(client, facultyToken, "ncap002");
 
         var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
 
@@ -86,7 +86,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-associate-professor");
+        var appraisal = await StartAsync(client, facultyToken, "ncap003");
         var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
 
         await TestApi.PostAsync<AppraisalDto>(
@@ -121,7 +121,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-professor");
+        var appraisal = await StartAsync(client, facultyToken, "ncap004");
 
         // The faculty member is not the appraiser, so the assessment is refused.
         using var response = await TestApi.SendAsync(
@@ -139,7 +139,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-research-intensive");
+        var appraisal = await StartAsync(client, facultyToken, "cap001");
         var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
 
         await TestApi.PostAsync<AppraisalDto>(
@@ -163,7 +163,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-lab-instructor");
+        var appraisal = await StartAsync(client, facultyToken, "cap002");
         var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
 
         await TestApi.PostAsync<AppraisalDto>(
@@ -187,7 +187,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var templateId = await TemplateIdAsync(client, "appraisal-probationer");
+        var templateId = await TemplateIdAsync(client, "cap003");
 
         await TestApi.PostAsync<AppraisalDto>(
             client,
@@ -210,7 +210,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-visiting-faculty");
+        var appraisal = await StartAsync(client, facultyToken, "cap004");
 
         var appraiserToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
 
@@ -244,7 +244,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var appraisal = await StartAsync(client, facultyToken, "appraisal-hod");
+        var appraisal = await StartAsync(client, facultyToken, "cap005");
 
         var hrToken = await TestApi.SignInAsync(factory, client, "hr@pms.local");
 
@@ -280,7 +280,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
                 reportsToUserId = (Guid?)null,
                 appraiserUserId = (Guid?)null,
                 reviewerUserId = (Guid?)null,
-                assignedFormKey = "appraisal-dean",
+                assignedFormKey = "cap002",
                 markingDataPath = (string?)null,
                 isActive = true,
                 roles = FacultyRoles
@@ -289,7 +289,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         Assert.NotNull(created);
 
         var token = await TestApi.SignInAsync(factory, client, email);
-        var templateId = await TemplateIdAsync(client, "appraisal-dean");
+        var templateId = await TemplateIdAsync(client, "cap002");
 
         using var response = await TestApi.SendAsync(
             client,
@@ -366,16 +366,6 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         ["academic_q2"] = 12,
         ["research_q1"] = 30,
         ["research_q2"] = 15,
-        ["service_q1"] = 4,
-        ["administration_q1"] = 15,
-        ["competencies_q1"] = 8
-    };
-
-    private static Dictionary<string, object> SelfAnswersWithoutResearch() => new(StringComparer.Ordinal)
-    {
-        ["academic_q1"] = 8,
-        ["academic_q2"] = 12,
-        ["service_q1"] = 4,
         ["administration_q1"] = 15,
         ["competencies_q1"] = 8
     };
@@ -386,7 +376,6 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         ["academic_q2"] = 10,
         ["research_q1"] = 25,
         ["research_q2"] = 12,
-        ["service_q1"] = 3,
         ["administration_q1"] = 12,
         ["competencies_q1"] = 7
     };

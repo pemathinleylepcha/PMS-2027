@@ -19,7 +19,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
 
-        var appraisal = await StartAsync(client, "faculty18@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty18@pms.local", "ncap001");
 
         Assert.Equal("SubmittedToHod", appraisal.Status);
         Assert.Equal("appraiser9@pms.local", await EmailAsync(client, appraisal.AppraiserUserId));
@@ -54,7 +54,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
 
-        var appraisal = await StartAsync(client, "faculty@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty@pms.local", "ncap001");
 
         Assert.Equal("hod@pms.local", await EmailAsync(client, appraisal.AppraiserUserId));
 
@@ -108,7 +108,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
 
         // appraiser50 is both a self-appraiser and the appraiser of faculty100.
-        var appraisal = await StartAsync(client, "faculty100@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty100@pms.local", "ncap001");
 
         Assert.Equal("appraiser50@pms.local", await EmailAsync(client, appraisal.AppraiserUserId));
 
@@ -146,10 +146,10 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         Assert.Equal("ForwardedToHr", settled.Status);
 
         // The same person's own self-appraisal is a separate record and is untouched by the above.
-        var ownTemplateId = await TemplateIdAsync(client, "appraisal-hod");
+        var ownTemplateId = await TemplateIdAsync(client, "cap002");
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
 
-        await TestApi.AssignFormAsync(client, adminToken, ownTemplateId, "appraisal-hod", "appraiser50@pms.local");
+        await TestApi.AssignFormAsync(client, adminToken, ownTemplateId, "cap002", "appraiser50@pms.local");
 
         using var ownResponse = await TestApi.SendAsync(
             client,
@@ -176,7 +176,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
 
-        var appraisal = await StartAsync(client, "faculty17@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty17@pms.local", "ncap001");
 
         // faculty17 reports through appraiser9; the Dean is the reviewer for every appraisal.
         var reviewerToken = await TestApi.SignInAsync(factory, client, "dean@pms.local");
@@ -199,7 +199,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         var appraisal = await StartAsync(
             client,
             "faculty17@pms.local",
-            "appraisal-assistant-professor",
+            "ncap002",
             AnswersWithResearch());
 
         var reviewerToken = await TestApi.SignInAsync(factory, client, "reviewer2@pms.local");
@@ -219,7 +219,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
 
-        var appraisal = await StartAsync(client, "faculty19@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty19@pms.local", "ncap001");
 
         Assert.NotNull(appraisal.ReviewerUserId);
         Assert.Equal("dean@pms.local", await EmailAsync(client, appraisal.ReviewerUserId!.Value));
@@ -230,7 +230,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
 
-        var appraisal = await StartAsync(client, "faculty49@pms.local", "appraisal-teaching-only");
+        var appraisal = await StartAsync(client, "faculty49@pms.local", "ncap001");
 
         var hodToken = await TestApi.SignInAsync(factory, client, "appraiser25@pms.local");
 
@@ -260,7 +260,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
 
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, "ncap001");
 
         // Clear the appraiser so the fallback is what resolves B.
         var facultyId = await UserIdAsync(client, adminToken, "faculty21@pms.local");
@@ -282,7 +282,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
                 reportsToUserId = (Guid?)null,
                 appraiserUserId = (Guid?)null,
                 reviewerUserId = (Guid?)null,
-                assignedFormKey = "appraisal-teaching-only",
+                assignedFormKey = "ncap001",
                 assignedFormTemplateId = templateId,
                 roles = FacultyRoles,
                 isActive = true
@@ -290,7 +290,7 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
 
         Assert.True(cleared.IsSuccessStatusCode, await cleared.Content.ReadAsStringAsync());
 
-        await TestApi.AssignFormAsync(client, adminToken, templateId, "appraisal-teaching-only", "faculty21@pms.local");
+        await TestApi.AssignFormAsync(client, adminToken, templateId, "ncap001", "faculty21@pms.local");
 
         var token = await TestApi.SignInAsync(factory, client, "faculty21@pms.local");
 
@@ -365,7 +365,8 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
     {
         ["academic_q1"] = 8,
         ["academic_q2"] = 12,
-        ["service_q1"] = 4,
+        ["research_q1"] = 30,
+        ["research_q2"] = 15,
         ["administration_q1"] = 15,
         ["competencies_q1"] = 8
     };
@@ -389,7 +390,6 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
         ["academic_q2"] = 12,
         ["research_q1"] = 30,
         ["research_q2"] = 15,
-        ["service_q1"] = 4,
         ["administration_q1"] = 15,
         ["competencies_q1"] = 8
     };

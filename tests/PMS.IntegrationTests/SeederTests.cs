@@ -83,14 +83,14 @@ public sealed class SeederTests
         var result = await seeder.SeedAsync(CancellationToken.None);
 
         Assert.Equal(SeedForms.All.Count, result.FormsCreated);
-        Assert.Equal(19, result.FormsCreated);
+        Assert.Equal(9, result.FormsCreated);
         Assert.Equal(0, result.FormsSkipped);
 
         var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
 
-        Assert.Equal(19, templates.Count);
+        Assert.Equal(9, templates.Count);
         Assert.All(templates, template => Assert.Equal("Published", template.Status));
-        Assert.Contains(templates, template => template.Key == "appraisal-teaching-only");
+        Assert.Contains(templates, template => template.Key == "ncap001");
         Assert.Contains(templates, template => template.Key == "cap005");
     }
 
@@ -104,11 +104,11 @@ public sealed class SeederTests
         var second = await seeder.SeedAsync(CancellationToken.None);
 
         Assert.Equal(0, second.FormsCreated);
-        Assert.Equal(19, second.FormsSkipped);
+        Assert.Equal(9, second.FormsSkipped);
 
         var templates = await forms.ListTemplatesAsync(includeUnpublished: true, CancellationToken.None);
 
-        Assert.Equal(19, templates.Count);
+        Assert.Equal(9, templates.Count);
     }
 
     [Fact]

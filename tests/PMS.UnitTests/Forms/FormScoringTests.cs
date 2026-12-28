@@ -118,7 +118,7 @@ public sealed class FormScoringTests
     [Fact]
     public void Every_seeded_variant_parses_and_totals_one_hundred()
     {
-        Assert.Equal(19, SeedForms.All.Count);
+        Assert.Equal(9, SeedForms.All.Count);
 
         foreach (var (variant, schemaJson) in SeedForms.All)
         {
@@ -135,12 +135,12 @@ public sealed class FormScoringTests
     }
 
     [Fact]
-    public void The_teaching_only_variant_omits_the_research_section()
+    public void A_non_clinical_code_omits_the_service_section()
     {
-        var variant = SeedForms.Variants.Single(item => item.Key == "appraisal-teaching-only");
+        var variant = SeedForms.Variants.Single(item => item.Key == "ncap001");
         var schema = FormSchema.Parse(SeedForms.BuildSchema(variant)).Schema!;
 
-        Assert.DoesNotContain(schema.Sections, section => section.Id == "research");
+        Assert.DoesNotContain(schema.Sections, section => section.Id == "service");
         Assert.Equal(4, schema.Sections.Count);
         Assert.Equal(100, schema.Sections.Sum(section => section.Weightage ?? 0));
     }
@@ -155,8 +155,8 @@ public sealed class FormScoringTests
             assistant.Fields.Select(item => item.Name).Order(StringComparer.Ordinal),
             professor.Fields.Select(item => item.Name).Order(StringComparer.Ordinal));
 
-        Assert.Equal(30, assistant.Sections[0].Weightage);
-        Assert.Equal(25, professor.Sections[0].Weightage);
+        Assert.Equal(25, assistant.Sections[0].Weightage);
+        Assert.Equal(35, professor.Sections[0].Weightage);
     }
 
     [Fact]

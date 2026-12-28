@@ -67,7 +67,7 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
         Assert.Equal("SMU-0004", faculty.EmployeeNumber);
         Assert.Equal("Computer Science", faculty.Department);
         Assert.Equal("Assistant Professor", faculty.Designation);
-        Assert.Equal("appraisal-teaching-only", faculty.AssignedFormKey);
+        Assert.Equal("ncap001", faculty.AssignedFormKey);
         Assert.Equal(hod.Id, faculty.ReportsToUserId);
         Assert.Equal(hod.Id, faculty.AppraiserUserId);
         Assert.Equal(dean.Id, faculty.ReviewerUserId);
@@ -142,7 +142,7 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
                 reportsToUserId = (Guid?)null,
                 appraiserUserId = (Guid?)null,
                 reviewerUserId = (Guid?)null,
-                assignedFormKey = "appraisal-teaching-only",
+                assignedFormKey = "ncap001",
                 markingDataPath = (string?)null,
                 isActive = true,
                 roles = HodRole
@@ -152,7 +152,7 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
         Assert.Equal("New A Hire", updated.FullName);
         Assert.Equal("Associate Professor", updated.Designation);
         Assert.Equal("Management", updated.Department);
-        Assert.Equal("appraisal-teaching-only", updated.AssignedFormKey);
+        Assert.Equal("ncap001", updated.AssignedFormKey);
         Assert.Contains("Hod", updated.Roles);
 
         using var delete = await TestApi.SendAsync(client, token, HttpMethod.Delete, $"/api/users/{created.Id}");
@@ -410,7 +410,7 @@ public sealed class UserDirectoryTests(PmsApiFactory factory)
         Assert.NotNull(me);
         Assert.Equal("faculty1@pms.local", me.Email);
         Assert.Equal("SMU-FA001", me.EmployeeNumber);
-        Assert.Equal("appraisal-teaching-only", me.AssignedFormKey);
+        Assert.Equal("ncap001", me.AssignedFormKey);
     }
 
     [Fact]

@@ -21,7 +21,7 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
             token,
             HttpMethod.Post,
             "/api/users/assign-form",
-            new { formKey = "appraisal-teaching-only", role = "Faculty" });
+            new { formKey = "ncap001", role = "Faculty" });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -47,13 +47,13 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-probationer");
+        var templateId = await TemplateIdAsync(client, token, "ncap004");
 
         var result = await TestApi.PostAsync<AssignDto>(
             client,
             token,
             "/api/users/assign-form",
-            new { templateId, formKey = "appraisal-probationer", role = "Reviewer" });
+            new { templateId, formKey = "ncap004", role = "Reviewer" });
 
         Assert.NotNull(result);
         Assert.True(result.Matched > 0);
@@ -68,7 +68,7 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
         Assert.NotEmpty(reviewers);
         Assert.All(reviewers, user =>
         {
-            Assert.Equal("appraisal-probationer", user.AssignedFormKey);
+            Assert.Equal("ncap004", user.AssignedFormKey);
             Assert.Equal(templateId, user.AssignedFormTemplateId);
         });
     }
@@ -78,9 +78,9 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-dean");
+        var templateId = await TemplateIdAsync(client, token, "cap002");
 
-        var body = new { templateId, formKey = "appraisal-dean", role = "Dean" };
+        var body = new { templateId, formKey = "cap002", role = "Dean" };
 
         var first = await TestApi.PostAsync<AssignDto>(client, token, "/api/users/assign-form", body);
 
@@ -99,7 +99,7 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-hod");
+        var templateId = await TemplateIdAsync(client, token, "cap002");
 
         var users = await TestApi.GetAsync<IReadOnlyList<UserDto>>(client, token, "/api/users");
 
@@ -111,7 +111,7 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
             client,
             token,
             "/api/users/assign-form",
-            new { templateId, formKey = "appraisal-hod", userIds = new[] { target.Id } });
+            new { templateId, formKey = "cap002", userIds = new[] { target.Id } });
 
         Assert.NotNull(result);
         Assert.Equal(1, result.Matched);
@@ -133,7 +133,7 @@ public sealed class UserFormAssignmentTests(PmsApiFactory factory)
             client,
             token,
             "/api/users/assign-form",
-            new { formKey = "appraisal-teaching-only", department = "No Such Department" });
+            new { formKey = "ncap001", department = "No Such Department" });
 
         Assert.NotNull(result);
         Assert.Equal(0, result.Matched);

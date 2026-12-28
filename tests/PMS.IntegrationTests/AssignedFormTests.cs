@@ -39,7 +39,7 @@ public sealed class AssignedFormTests(PmsApiFactory factory)
 
         Assert.NotNull(templates);
         Assert.Single(templates);
-        Assert.Equal("appraisal-teaching-only", templates[0].Key);
+        Assert.Equal("ncap001", templates[0].Key);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class AssignedFormTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, adminToken, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, adminToken, "ncap001");
 
         var deanToken = await TestApi.SignInAsync(factory, client, "dean@pms.local");
 
@@ -110,7 +110,7 @@ public sealed class AssignedFormTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
-        var templateId = await TemplateIdAsync(client, adminToken, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, adminToken, "ncap001");
 
         var email = $"unassigned-{Guid.CreateVersion7():N}@pms.local";
 
@@ -161,7 +161,7 @@ public sealed class AssignedFormTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, token, "ncap001");
 
         var schema = await TestApi.GetAsync<TemplateDetailDto>(
             client,
