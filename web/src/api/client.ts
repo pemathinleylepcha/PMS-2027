@@ -128,6 +128,7 @@ export interface DirectoryUser {
   reviewerUserId: string | null
   assignedFormKey: string | null
   assignedFormTemplateId: string | null
+  mapperCode: string | null
   markingDataPath: string | null
   isActive: boolean
   roles: string[]
@@ -164,6 +165,7 @@ export interface CreateUserBody {
   reviewerUserId: string | null
   assignedFormKey: string | null
   assignedFormTemplateId: string | null
+  mapperCode: string | null
   markingDataPath: string | null
   isActive: boolean
   roles: string[]
@@ -173,7 +175,7 @@ export interface AssignFormBody {
   templateId: string | null
   formKey: string | null
   userIds: string[] | null
-  role: string | null
+  mapperCode: string | null
   department: string | null
 }
 
@@ -181,6 +183,19 @@ export interface AssignFormResult {
   assigned: number
   unchanged: number
   matched: number
+}
+
+export interface BulkAssignFailure {
+  row: number
+  email: string
+  reason: string
+}
+
+export interface BulkAssignResult {
+  assigned: number
+  unchanged: number
+  matched: number
+  failures: BulkAssignFailure[]
 }
 
 export type CampaignStatus = 'Draft' | 'Scheduled' | 'Running' | 'Completed' | 'Cancelled'
@@ -545,6 +560,43 @@ export const deleteUser = (id: string) => request<void>(`/api/users/${id}`, { me
 
 export const assignForm = (body: AssignFormBody) =>
   request<AssignFormResult>('/api/users/assign-form', { method: 'POST', body })
+
+export const assignFormBulk = async (file: File): Promise<BulkAssignResult> => {
+  const session = readSession()
+  const form = new FormData()
+  form.append('file', file)
+
+  const response = await fetch(`${baseUrl}/api/users/assign-form/bulk`, {
+    method: 'POST',
+    headers: session ? { Authorization: `Bearer ${session.tokens.accessToken}` } : {},
+    body: form,
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  return (await response.json()) as BulkAssignResult
+}
+
+export const downloadAssignmentTemplate = async (): Promise<void> => {
+  const session = readSession()
+  const response = await fetch(`${baseUrl}/api/users/assign-form/template`, {
+    headers: session ? { Authorization: `Bearer ${session.tokens.accessToken}` } : {},
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'form-assignments.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
 
 export const listCampaigns = () => request<Campaign[]>('/api/campaigns')
 

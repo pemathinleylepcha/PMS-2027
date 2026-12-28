@@ -32,6 +32,16 @@ public interface IUserDirectory
         string? actor,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Applies a bulk assignment sheet. Each row names a person by email and the form code they carry;
+    /// a row that cannot be applied is reported and the rest of the sheet still runs.
+    /// </summary>
+    Task<BulkAssignResult> AssignFromSheetAsync(
+        IReadOnlyList<AssignmentSheetRow> rows,
+        IReadOnlyDictionary<string, Guid> templateIdsByKey,
+        string? actor,
+        CancellationToken cancellationToken);
+
     /// <summary>The reporting tree, rooted at everyone who has no manager.</summary>
     Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken);
 

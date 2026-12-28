@@ -26,7 +26,8 @@ public static class SeedData
         string? ReportsToEmail = null,
         string? AppraiserEmail = null,
         string? ReviewerEmail = null,
-        string? AssignedFormKey = null);
+        string? AssignedFormKey = null,
+        string? MapperCode = null);
 
     /// <summary>The six named demo accounts, one per role, used by the tests and the runbook.</summary>
     private static IReadOnlyList<SeedUser> DemoUsers { get; } =
@@ -82,7 +83,8 @@ public static class SeedData
             ReportsToEmail: "hod@pms.local",
             AppraiserEmail: "hod@pms.local",
             ReviewerEmail: "dean@pms.local",
-            AssignedFormKey: "ncap001"),
+            AssignedFormKey: "ncap001",
+            MapperCode: "NCAP001"),
         new(
             "hr@pms.local",
             "HR Officer",
@@ -282,6 +284,7 @@ public static class SeedData
             reportsTo,
             appraiser,
             reviewer,
-            formKey);
+            formKey,
+            formKey?.ToUpperInvariant());
     }
 }

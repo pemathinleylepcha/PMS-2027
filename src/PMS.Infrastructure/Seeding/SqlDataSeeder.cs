@@ -51,6 +51,7 @@ public sealed class SqlDataSeeder(PmsDbContext db, IFormService forms, IClock cl
                 Designation = seed.Designation,
                 Phone = seed.Phone,
                 AssignedFormKey = seed.AssignedFormKey,
+                MapperCode = seed.MapperCode,
                 IsActive = true,
                 Roles = [.. seed.Roles],
                 CreatedAt = now,

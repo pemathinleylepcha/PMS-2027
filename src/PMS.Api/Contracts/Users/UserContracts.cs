@@ -23,6 +23,7 @@ public sealed record UserResponse(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles,
@@ -47,6 +48,7 @@ public sealed record CreateUserRequest(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
@@ -66,23 +68,34 @@ public sealed record UpdateUserRequest(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
 
 /// <summary>
 /// Assigns one form to many people at once. A null filter matches everyone; the filters combine, so
-/// role plus department narrows to that group.
+/// mapper code plus department narrows to that group.
 /// </summary>
 public sealed record AssignFormRequest(
     Guid? TemplateId,
     string? FormKey,
     IReadOnlyList<Guid>? UserIds,
-    string? Role,
+    string? MapperCode,
     string? Department);
 
 /// <summary>How many people an assignment touched.</summary>
 public sealed record AssignFormResponse(int Assigned, int Unchanged, int Matched);
+
+/// <summary>One sheet row that could not be applied, with the reason it was refused.</summary>
+public sealed record BulkAssignFailureResponse(int Row, string Email, string Reason);
+
+/// <summary>Outcome of a bulk assignment sheet, including every row that was refused.</summary>
+public sealed record BulkAssignResponse(
+    int Assigned,
+    int Unchanged,
+    int Matched,
+    IReadOnlyList<BulkAssignFailureResponse> Failures);
 
 /// <summary>One node of the reporting tree, with the people who report to it.</summary>
 public sealed record OrgNodeResponse(

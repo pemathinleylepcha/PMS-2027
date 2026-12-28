@@ -66,6 +66,7 @@ public sealed record UserProfile(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles,
@@ -90,6 +91,7 @@ public sealed record CreateUserCommand(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
@@ -109,6 +111,7 @@ public sealed record UpdateUserCommand(
     Guid? ReviewerUserId,
     string? AssignedFormKey,
     Guid? AssignedFormTemplateId,
+    string? MapperCode,
     string? MarkingDataPath,
     bool IsActive,
     IReadOnlyList<string> Roles);
@@ -116,17 +119,30 @@ public sealed record UpdateUserCommand(
 /// <summary>
 /// Assigns one form to many people at once. Everyone matching the filter is updated, so an
 /// administrator does not have to edit thousands of profiles one at a time. A null filter matches
-/// everyone; the filters combine, so role plus department narrows to that group.
+/// everyone; the filters combine, so a mapper code plus department narrows to that group.
 /// </summary>
 public sealed record AssignFormCommand(
     Guid? TemplateId,
     string? FormKey,
     IReadOnlyList<Guid>? UserIds,
-    string? Role,
+    string? MapperCode,
     string? Department);
 
 /// <summary>How many people an assignment touched, and how many already had that form.</summary>
 public sealed record AssignFormResult(int Assigned, int Unchanged, int Matched);
+
+/// <summary>One row of a bulk assignment sheet that could not be applied, with the reason.</summary>
+public sealed record BulkAssignFailure(int Row, string Email, string Reason);
+
+/// <summary>
+/// Outcome of a bulk assignment: how many people changed, how many already had the form, and every
+/// row that was refused. A refused row never stops the rest of the sheet.
+/// </summary>
+public sealed record BulkAssignResult(
+    int Assigned,
+    int Unchanged,
+    int Matched,
+    IReadOnlyList<BulkAssignFailure> Failures);
 
 /// <summary>One node of the reporting tree, with the people who report to it.</summary>
 public sealed record OrgNode(

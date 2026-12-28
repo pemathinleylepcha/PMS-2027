@@ -17,6 +17,7 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Email).HasMaxLength(320).IsRequired();
         builder.Property(user => user.NormalizedEmail).HasMaxLength(320).IsRequired();
         builder.Property(user => user.DisplayName).HasMaxLength(200).IsRequired();
+        builder.Property(user => user.MapperCode).HasMaxLength(32);
         builder.Property(user => user.CreatedBy).HasMaxLength(320);
         builder.Property(user => user.ModifiedBy).HasMaxLength(320);
 

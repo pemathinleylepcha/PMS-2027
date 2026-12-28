@@ -84,6 +84,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             ReviewerUserId = command.ReviewerUserId,
             AssignedFormKey = Blank(command.AssignedFormKey),
             AssignedFormTemplateId = command.AssignedFormTemplateId,
+            MapperCode = Blank(command.MapperCode),
             MarkingDataPath = Blank(command.MarkingDataPath),
             IsActive = command.IsActive,
             Roles = [.. command.Roles],
@@ -145,6 +146,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
         user.ReviewerUserId = command.ReviewerUserId;
         user.AssignedFormKey = Blank(command.AssignedFormKey);
         user.AssignedFormTemplateId = command.AssignedFormTemplateId;
+        user.MapperCode = Blank(command.MapperCode);
         user.MarkingDataPath = Blank(command.MarkingDataPath);
         user.IsActive = command.IsActive;
         user.Roles = [.. command.Roles];
@@ -202,14 +204,79 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(command.Role)
-            && !user.Roles.Contains(command.Role.Trim(), StringComparer.Ordinal))
+        if (!string.IsNullOrWhiteSpace(command.MapperCode)
+            && !string.Equals(user.MapperCode, command.MapperCode.Trim(), StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
         return string.IsNullOrWhiteSpace(command.Department)
             || string.Equals(user.Department, command.Department.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<BulkAssignResult> AssignFromSheetAsync(
+        IReadOnlyList<AssignmentSheetRow> rows,
+        IReadOnlyDictionary<string, Guid> templateIdsByKey,
+        string? actor,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(templateIdsByKey);
+
+        var all = await users.ListAsync(cancellationToken).ConfigureAwait(false);
+
+        var byEmail = all
+            .GroupBy(user => user.NormalizedEmail, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        var now = clock.UtcNow;
+        var assigned = 0;
+        var unchanged = 0;
+        var matched = 0;
+        var failures = new List<BulkAssignFailure>();
+
+        foreach (var row in rows)
+        {
+            if (row.Email.Length == 0)
+            {
+                failures.Add(new BulkAssignFailure(row.Row, row.Email, "The row has no email address."));
+                continue;
+            }
+
+            if (!byEmail.TryGetValue(Normalize(row.Email), out var user))
+            {
+                failures.Add(new BulkAssignFailure(row.Row, row.Email, "No person with that address exists."));
+                continue;
+            }
+
+            if (row.FormKey is null || !templateIdsByKey.TryGetValue(row.FormKey, out var templateId))
+            {
+                failures.Add(new BulkAssignFailure(row.Row, row.Email, $"No form with the key '{row.FormKey}' exists."));
+                continue;
+            }
+
+            matched++;
+
+            if (user.AssignedFormTemplateId == templateId
+                && string.Equals(user.AssignedFormKey, row.FormKey, StringComparison.Ordinal)
+                && string.Equals(user.MapperCode, row.MapperCode, StringComparison.OrdinalIgnoreCase))
+            {
+                unchanged++;
+                continue;
+            }
+
+            user.AssignedFormTemplateId = templateId;
+            user.AssignedFormKey = row.FormKey;
+            user.MapperCode = row.MapperCode.Length > 0 ? row.MapperCode : null;
+            user.ModifiedAt = now;
+            user.ModifiedBy = actor;
+
+            await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+
+            assigned++;
+        }
+
+        return new BulkAssignResult(assigned, unchanged, matched, failures);
     }
 
     public async Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken)
@@ -539,6 +606,7 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
             user.ReviewerUserId,
             user.AssignedFormKey,
             user.AssignedFormTemplateId,
+            user.MapperCode,
             user.MarkingDataPath,
             user.IsActive,
             [.. user.Roles],

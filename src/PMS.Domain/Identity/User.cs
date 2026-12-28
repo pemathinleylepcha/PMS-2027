@@ -55,6 +55,12 @@ public sealed class User : AuditableEntity
     public Guid? AssignedFormTemplateId { get; set; }
 
     /// <summary>
+    /// The institute form code this person is mapped to, such as <c>NCAP001</c>. It lives on the person
+    /// rather than on a role, so a bulk assignment can select people by the code they carry.
+    /// </summary>
+    public string? MapperCode { get; set; }
+
+    /// <summary>
     /// Where this person's marking data file is stored, relative to the upload root. The file itself is
     /// produced by the appraisal run, so the path is recorded rather than the contents.
     /// </summary>

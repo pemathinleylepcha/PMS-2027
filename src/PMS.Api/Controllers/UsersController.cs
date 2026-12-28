@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PMS.Api.Contracts.Users;
+using PMS.Application.Forms;
 using PMS.Application.Identity;
 using PMS.Domain.Identity;
 
@@ -18,7 +19,7 @@ namespace PMS.Api.Controllers;
 [Route("api/users")]
 [Authorize]
 [Tags("Users")]
-public sealed class UsersController(IUserDirectory directory) : ControllerBase
+public sealed class UsersController(IUserDirectory directory, IFormService forms) : ControllerBase
 {
     /// <summary>Lists every person in the directory, ordered by name.</summary>
     [HttpGet]
@@ -72,6 +73,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
                 request.ReviewerUserId,
                 request.AssignedFormKey,
                 request.AssignedFormTemplateId,
+                request.MapperCode,
                 request.MarkingDataPath,
                 request.IsActive,
                 request.Roles ?? []),
@@ -115,6 +117,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
                 request.ReviewerUserId,
                 request.AssignedFormKey,
                 request.AssignedFormTemplateId,
+                request.MapperCode,
                 request.MarkingDataPath,
                 request.IsActive,
                 request.Roles ?? []),
@@ -131,7 +134,8 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
 
     /// <summary>
     /// Assigns one form to many people at once. A null filter matches everyone; the filters combine, so
-    /// role plus department narrows to that group. Returns how many changed and how many already had it.
+    /// mapper code plus department narrows to that group. Returns how many changed and how many already
+    /// had it.
     /// </summary>
     [HttpPost("assign-form")]
     [Authorize(Roles = PmsRoles.Administrator)]
@@ -160,12 +164,82 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
                 request.TemplateId,
                 request.FormKey,
                 request.UserIds,
-                request.Role,
+                request.MapperCode,
                 request.Department),
             User.Identity?.Name,
             cancellationToken).ConfigureAwait(false);
 
         return Ok(new AssignFormResponse(result.Assigned, result.Unchanged, result.Matched));
+    }
+
+    /// <summary>
+    /// Downloads the bulk assignment sheet as CSV: a header row plus two example lines. The same columns
+    /// are what the upload endpoint reads, so a client can fill it in and post it straight back.
+    /// </summary>
+    [HttpGet("assign-form/template")]
+    [Authorize(Roles = PmsRoles.Administrator)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public IActionResult AssignmentTemplate()
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(AssignmentSheet.Template());
+
+        return File(bytes, "text/csv", "form-assignments.csv");
+    }
+
+    /// <summary>
+    /// Applies a bulk assignment sheet. Each row names a person by email, the mapper code they carry and
+    /// optionally the form key; a row that cannot be applied is reported and the rest of the sheet still
+    /// runs. Accepts .csv and .xlsx.
+    /// </summary>
+    [HttpPost("assign-form/bulk")]
+    [Authorize(Roles = PmsRoles.Administrator)]
+    [ProducesResponseType<BulkAssignResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<BulkAssignResponse>> AssignFormBulkAsync(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        IReadOnlyList<AssignmentSheetRow> rows;
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+
+            rows = AssignmentSheet.Parse(stream, file.FileName);
+        }
+        catch (AssignmentSheetException exception)
+        {
+            return Problem(
+                title: "The sheet could not be read",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "USER_ASSIGNMENT_SHEET_INVALID"
+                });
+        }
+
+        var templates = await forms
+            .ListTemplatesAsync(includeUnpublished: true, cancellationToken)
+            .ConfigureAwait(false);
+
+        var templateIdsByKey = templates
+            .GroupBy(template => template.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First().Id, StringComparer.Ordinal);
+
+        var result = await directory.AssignFromSheetAsync(
+            rows,
+            templateIdsByKey,
+            User.Identity?.Name,
+            cancellationToken).ConfigureAwait(false);
+
+        return Ok(new BulkAssignResponse(
+            result.Assigned,
+            result.Unchanged,
+            result.Matched,
+            [.. result.Failures.Select(failure => new BulkAssignFailureResponse(failure.Row, failure.Email, failure.Reason))]));
     }
 
     /// <summary>Deletes a person. Sessions already issued for them are not revoked by this call.</summary>
@@ -318,6 +392,7 @@ public sealed class UsersController(IUserDirectory directory) : ControllerBase
             user.ReviewerUserId,
             user.AssignedFormKey,
             user.AssignedFormTemplateId,
+            user.MapperCode,
             user.MarkingDataPath,
             user.IsActive,
             user.Roles,

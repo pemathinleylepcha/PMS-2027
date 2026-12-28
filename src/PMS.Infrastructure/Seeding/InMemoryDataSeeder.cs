@@ -46,6 +46,7 @@ public sealed class InMemoryDataSeeder(IUserStore users, IFormService forms, ICl
                 Designation = seed.Designation,
                 Phone = seed.Phone,
                 AssignedFormKey = seed.AssignedFormKey,
+                MapperCode = seed.MapperCode,
                 IsActive = true,
                 Roles = [.. seed.Roles],
                 CreatedAt = now,

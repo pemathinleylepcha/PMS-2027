@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
 import {
   assignForm,
+  assignFormBulk,
   createUser,
   deleteUser,
+  downloadAssignmentTemplate,
   getUserStats,
   listRoles,
   listTemplates,
@@ -24,13 +26,14 @@ const emptyForm = {
   department: '',
   designation: '',
   phone: '',
+  mapperCode: '',
   reportsToUserId: '',
   roles: [] as string[],
 }
 
 const emptyAssign = {
   templateId: '',
-  role: '',
+  mapperCode: '',
   department: '',
 }
 
@@ -94,6 +97,7 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
       reviewerUserId: null,
       assignedFormKey: null,
       assignedFormTemplateId: null,
+      mapperCode: form.mapperCode.trim() || null,
       markingDataPath: null,
       isActive: true,
       roles: form.roles,
@@ -138,6 +142,7 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
         reviewerUserId: editing.reviewerUserId,
         assignedFormKey: editing.assignedFormKey,
         assignedFormTemplateId: editing.assignedFormTemplateId,
+        mapperCode: editing.mapperCode,
         markingDataPath: editing.markingDataPath,
         isActive: editing.isActive,
         roles: editing.roles,
@@ -174,7 +179,7 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
       templateId: template.id,
       formKey: template.key,
       userIds: null,
-      role: assign.role || null,
+      mapperCode: assign.mapperCode.trim() || null,
       department: assign.department.trim() || null,
     }
 
@@ -189,6 +194,50 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
       setError(caught instanceof Error ? caught.message : 'Could not assign the form.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const onBulkAssign = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+
+    if (!file) {
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+
+    try {
+      const result = await assignFormBulk(file)
+      const refused =
+        result.failures.length > 0
+          ? ` ${result.failures.length} row(s) refused: ` +
+            result.failures
+              .slice(0, 3)
+              .map((item) => `row ${item.row} (${item.email}): ${item.reason}`)
+              .join('; ')
+          : ''
+
+      setMessage(
+        `Sheet applied: ${result.assigned} assigned, ${result.unchanged} unchanged of ${result.matched} matched.${refused}`,
+      )
+      users.reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not apply the sheet.')
+    } finally {
+      event.target.value = ''
+      setBusy(false)
+    }
+  }
+
+  const onDownloadTemplate = async () => {
+    setError(null)
+
+    try {
+      await downloadAssignmentTemplate()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not download the template.')
     }
   }
 
@@ -356,19 +405,19 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
               </select>
             </label>
             <label className="field">
-              <span className="field__label">Role</span>
-              <select
-                value={assign.role}
-                onChange={(event) => setAssign({ ...assign, role: event.target.value })}
-              >
-                <option value="">Any role</option>
-                {roles.result.state === 'ready' &&
-                  roles.result.data.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
+              <span className="field__label">Mapper code</span>
+              <input
+                list="mapper-codes"
+                value={assign.mapperCode}
+                placeholder="Any mapper code, e.g. NCAP001"
+                onChange={(event) => setAssign({ ...assign, mapperCode: event.target.value })}
+              />
+              <datalist id="mapper-codes">
+                {templates.result.state === 'ready' &&
+                  templates.result.data.map((template) => (
+                    <option key={template.id} value={template.key.toUpperCase()} />
                   ))}
-              </select>
+              </datalist>
             </label>
             <label className="field">
               <span className="field__label">Department</span>
@@ -385,6 +434,28 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
               </button>
             </div>
           </form>
+
+          <div className="admin-form">
+            <label className="field">
+              <span className="field__label">Bulk sheet (.csv or .xlsx)</span>
+              <input
+                type="file"
+                accept=".csv,.xlsx"
+                disabled={busy}
+                onChange={(event) => void onBulkAssign(event)}
+              />
+              <span className="muted">
+                Columns: email, mapperCode, formKey. Each row sets that person&apos;s form; a refused row is
+                reported and the rest still apply.
+              </span>
+            </label>
+
+            <div className="admin-form__actions">
+              <button type="button" className="button button--ghost" onClick={() => void onDownloadTemplate()}>
+                Download template
+              </button>
+            </div>
+          </div>
         </section>
       )}
 
@@ -426,6 +497,14 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
                 required
                 value={form.lastName}
                 onChange={(event) => setForm({ ...form, lastName: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Mapper code</span>
+              <input
+                value={form.mapperCode}
+                placeholder="e.g. NCAP001"
+                onChange={(event) => setForm({ ...form, mapperCode: event.target.value })}
               />
             </label>
             <label className="field">
@@ -553,6 +632,14 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
               <input
                 value={editing.phone}
                 onChange={(event) => setEditing({ ...editing, phone: event.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="field__label">Mapper code</span>
+              <input
+                value={editing.mapperCode ?? ''}
+                placeholder="e.g. NCAP001"
+                onChange={(event) => setEditing({ ...editing, mapperCode: event.target.value || null })}
               />
             </label>
             <label className="field">
