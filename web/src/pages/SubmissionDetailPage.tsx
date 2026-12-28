@@ -1,4 +1,5 @@
 import { getSubmission, getTemplate, type FormSubmission } from '../api/client'
+import { ProofValue } from '../components/ProofValue'
 import { useAsync } from '../hooks/useAsync'
 import { formatDateTime } from '../lib/format'
 import { formatScore, scoreForm } from '../lib/scoring'
@@ -105,7 +106,9 @@ function SubmissionBody({ submission }: { submission: FormSubmission }) {
                       {field.label}
                     </th>
                     <td className="questions__marks">{field.maxMarks ?? '—'}</td>
-                    <td className="questions__answer">{formatValue(submission.data[field.name])}</td>
+                    <td className="questions__answer">
+                      <ProofValue value={submission.data[field.name]} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -126,7 +129,9 @@ function SubmissionBody({ submission }: { submission: FormSubmission }) {
               {Object.entries(submission.data).map(([name, value]) => (
                 <tr key={name}>
                   <th scope="row">{name}</th>
-                  <td>{formatValue(value)}</td>
+                  <td>
+                    <ProofValue value={value} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -135,30 +140,4 @@ function SubmissionBody({ submission }: { submission: FormSubmission }) {
       )}
     </>
   )
-}
-
-function formatValue(value: unknown): string {
-  if (value === null || value === undefined) {
-    return '—'
-  }
-
-  if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No'
-  }
-
-  if (typeof value === 'object') {
-    const record = value as Record<string, unknown>
-
-    if (record.kind === 'link') {
-      return typeof record.url === 'string' ? record.url : '—'
-    }
-
-    if (record.kind === 'upload') {
-      return typeof record.fileName === 'string' ? record.fileName : 'Uploaded file'
-    }
-
-    return JSON.stringify(value)
-  }
-
-  return String(value)
 }

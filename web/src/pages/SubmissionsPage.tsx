@@ -36,6 +36,7 @@ export function SubmissionsPage() {
             <thead>
               <tr>
                 <th scope="col">Form</th>
+                <th scope="col">Submitted by</th>
                 <th scope="col">Version</th>
                 <th scope="col">Submitted</th>
                 <th scope="col">Answers</th>
@@ -48,6 +49,7 @@ export function SubmissionsPage() {
                 .map((submission) => (
                   <tr key={submission.id}>
                     <td>{submission.templateKey}</td>
+                    <td>{submission.submittedByEmail}</td>
                     <td>v{submission.templateVersion}</td>
                     <td>{formatDateTime(submission.submittedAt)}</td>
                     <td>{Object.keys(submission.data).length}</td>

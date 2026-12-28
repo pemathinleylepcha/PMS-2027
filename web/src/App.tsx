@@ -11,6 +11,7 @@ import { SignInPage } from './pages/SignInPage'
 import { SubmissionDetailPage } from './pages/SubmissionDetailPage'
 import { SubmissionsPage } from './pages/SubmissionsPage'
 import { TeamPage } from './pages/TeamPage'
+import { AppraisalDetailPage } from './pages/AppraisalDetailPage'
 import { VerifyPage } from './pages/VerifyPage'
 import { usePathname } from './router'
 import './App.css'
@@ -47,6 +48,7 @@ function Routes() {
 
   const formMatch = pathname.match(/^\/forms\/([^/]+)$/)
   const submissionMatch = pathname.match(/^\/submissions\/([^/]+)$/)
+  const appraisalMatch = pathname.match(/^\/appraisals\/([^/]+)$/)
 
   let page: ReactNode
 
@@ -62,6 +64,8 @@ function Routes() {
     page = <SubmissionsPage />
   } else if (pathname === '/team') {
     page = <TeamPage />
+  } else if (appraisalMatch && idPattern.test(appraisalMatch[1])) {
+    page = <AppraisalDetailPage appraisalId={appraisalMatch[1]} />
   } else if (submissionMatch && idPattern.test(submissionMatch[1])) {
     page = <SubmissionDetailPage submissionId={submissionMatch[1]} />
   } else {

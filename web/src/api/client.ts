@@ -413,6 +413,51 @@ export interface TeamAppraisalRow {
 
 export const getTeamAppraisals = () => request<TeamAppraisalRow[]>('/api/appraisals/team')
 
+export interface AppraisalDetail {
+  id: string
+  facultyUserId: string
+  facultyEmail: string
+  appraiserUserId: string
+  reviewerUserId: string | null
+  templateId: string
+  templateKey: string
+  templateVersion: number
+  selfSubmissionId: string
+  appraiserSubmissionId: string | null
+  status: string
+  selfScore: number
+  appraiserScore: number | null
+  decision: string | null
+  decisionComment: string | null
+  decidedAt: string | null
+  selfData: Record<string, unknown>
+  appraiserData: Record<string, unknown> | null
+  createdAt: string
+  modifiedAt: string | null
+}
+
+export const getAppraisal = (id: string) => request<AppraisalDetail>(`/api/appraisals/${id}`)
+
+export const submitAppraiserAssessment = (id: string, data: Record<string, unknown>) =>
+  request<AppraisalDetail>(`/api/appraisals/${id}/appraiser-submission`, {
+    method: 'POST',
+    body: { data },
+  })
+
+export const recordDecision = (id: string, decision: 'Agree' | 'Disagree', comment: string) =>
+  request<AppraisalDetail>(`/api/appraisals/${id}/decision`, {
+    method: 'POST',
+    body: { decision, comment },
+  })
+
+export const recordReviewerDecision = (id: string, comment: string) =>
+  request<AppraisalDetail>(`/api/appraisals/${id}/reviewer-decision`, {
+    method: 'POST',
+    body: { comment },
+  })
+
+export const uploadContentUrl = (fileId: string) => `${baseUrl}/api/forms/uploads/${fileId}/content`
+
 export const startEmailLogin = (email: string) =>
   request<{ message: string }>('/api/auth/email/start', {
     method: 'POST',
