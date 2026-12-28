@@ -99,8 +99,23 @@ function AppraisalBody({ appraisal, onChanged }: { appraisal: AppraisalDetail; o
         <FacultyDecision appraisal={appraisal} onDone={onChanged} />
       )}
 
-      {isReviewer && appraisal.status === 'RejectedByFaculty' && (
-        <ReviewerDecision appraisal={appraisal} onDone={onChanged} />
+      {isReviewer && appraisal.status === 'RejectedByFaculty' && schema && (
+        <ReviewerDecision appraisal={appraisal} schema={schema} onDone={onChanged} />
+      )}
+
+      {appraisal.status === 'ForwardedToHr' && (
+        <section className="panel" aria-labelledby="reviewed-heading">
+          <h2 id="reviewed-heading">Reviewer decision</h2>
+          <p className="muted">
+            Reviewed score {formatScore(appraisal.reviewedScore ?? appraisal.appraiserScore ?? 0)} after
+            adjustments.
+          </p>
+          {appraisal.reviewerComment && (
+            <p className="notice">
+              <strong>Reviewer note</strong> — {appraisal.reviewerComment}
+            </p>
+          )}
+        </section>
       )}
 
       {schema ? (
@@ -382,8 +397,17 @@ function FacultyDecision({ appraisal, onDone }: { appraisal: AppraisalDetail; on
   )
 }
 
-function ReviewerDecision({ appraisal, onDone }: { appraisal: AppraisalDetail; onDone: () => void }) {
+function ReviewerDecision({
+  appraisal,
+  schema,
+  onDone,
+}: {
+  appraisal: AppraisalDetail
+  schema: FormSchema
+  onDone: () => void
+}) {
   const [comment, setComment] = useState('')
+  const [adjustments, setAdjustments] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -391,8 +415,18 @@ function ReviewerDecision({ appraisal, onDone }: { appraisal: AppraisalDetail; o
     setBusy(true)
     setError(null)
 
+    const parsed: Record<string, number> = {}
+
+    for (const [sectionId, raw] of Object.entries(adjustments)) {
+      const value = Number(raw)
+
+      if (raw.trim() !== '' && Number.isFinite(value) && value !== 0) {
+        parsed[sectionId] = value
+      }
+    }
+
     try {
-      await recordReviewerDecision(appraisal.id, comment)
+      await recordReviewerDecision(appraisal.id, comment, parsed)
       onDone()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not record the review.')
@@ -405,8 +439,8 @@ function ReviewerDecision({ appraisal, onDone }: { appraisal: AppraisalDetail; o
     <section className="panel" aria-labelledby="review-heading">
       <h2 id="review-heading">Review the disagreement</h2>
       <p className="muted">
-        {appraisal.facultyEmail} disagreed with the appraiser&apos;s marks. Your decision forwards the
-        appraisal to HR.
+        {appraisal.facultyEmail} disagreed with the appraiser&apos;s marks. Adjust any section by a
+        positive or negative amount, then forward to HR.
       </p>
 
       {error && (
@@ -414,6 +448,34 @@ function ReviewerDecision({ appraisal, onDone }: { appraisal: AppraisalDetail; o
           {error}
         </p>
       )}
+
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">Section</th>
+            <th scope="col">Adjustment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {schema.sections.map((section) => (
+            <tr key={section.id}>
+              <th scope="row">{section.title}</th>
+              <td>
+                <input
+                  className="input input--inline"
+                  type="number"
+                  step="any"
+                  aria-label={`Adjustment for ${section.title}`}
+                  value={adjustments[section.id] ?? ''}
+                  onChange={(event) =>
+                    setAdjustments((current) => ({ ...current, [section.id]: event.target.value }))
+                  }
+                />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <label className="field">
         <span className="field__label">Review note</span>

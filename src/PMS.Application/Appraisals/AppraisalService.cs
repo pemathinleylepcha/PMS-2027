@@ -300,7 +300,22 @@ public sealed class AppraisalService(
                 "Only the reviewer named on this appraisal can settle the dispute.");
         }
 
-        if (!appraisal.TryRecordReviewerDecision(command.Comment, clock.UtcNow))
+        var adjustments = command.Adjustments is { Count: > 0 } given
+            ? new Dictionary<string, decimal>(given, StringComparer.Ordinal)
+            : null;
+
+        var reviewedScore = adjustments is null
+            ? appraisal.AppraiserScore
+            : Math.Clamp(
+                (appraisal.AppraiserScore ?? 0m) + adjustments.Values.Sum(),
+                0m,
+                100m);
+
+        var adjustmentsJson = adjustments is null
+            ? null
+            : JsonSerializer.Serialize(adjustments);
+
+        if (!appraisal.TryRecordReviewerDecision(command.Comment, adjustmentsJson, reviewedScore, clock.UtcNow))
         {
             return new AppraisalResult<AppraisalDetail>(
                 AppraisalFailureReason.InvalidState,
@@ -358,6 +373,7 @@ public sealed class AppraisalService(
                     appraisal?.Status.ToString(),
                     appraisal?.SelfScore,
                     appraisal?.AppraiserScore,
+                    appraisal?.Decision?.ToString(),
                     appraisal?.CreatedAt);
             })
             .ToArray();
@@ -447,6 +463,9 @@ public sealed class AppraisalService(
             appraisal.Decision?.ToString(),
             appraisal.DecisionComment,
             appraisal.DecidedAt,
+            appraisal.ReviewerComment,
+            appraisal.ReviewerAdjustmentsJson,
+            appraisal.ReviewedScore,
             self.Succeeded ? self.Value?.DataJson ?? "{}" : "{}",
             appraiserData,
             appraisal.CreatedAt,

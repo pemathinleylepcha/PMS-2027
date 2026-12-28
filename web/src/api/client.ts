@@ -408,6 +408,7 @@ export interface TeamAppraisalRow {
   status: string | null
   selfScore: number | null
   appraiserScore: number | null
+  decision: string | null
   submittedAt: string | null
 }
 
@@ -430,6 +431,9 @@ export interface AppraisalDetail {
   decision: string | null
   decisionComment: string | null
   decidedAt: string | null
+  reviewerComment: string | null
+  reviewerAdjustments: Record<string, number> | null
+  reviewedScore: number | null
   selfData: Record<string, unknown>
   appraiserData: Record<string, unknown> | null
   createdAt: string
@@ -467,10 +471,14 @@ export const recordDecision = (id: string, decision: 'Agree' | 'Disagree', comme
     body: { decision, comment },
   })
 
-export const recordReviewerDecision = (id: string, comment: string) =>
+export const recordReviewerDecision = (
+  id: string,
+  comment: string,
+  adjustments: Record<string, number>,
+) =>
   request<AppraisalDetail>(`/api/appraisals/${id}/reviewer-decision`, {
     method: 'POST',
-    body: { comment },
+    body: { comment, adjustments },
   })
 
 export const uploadContentUrl = (fileId: string) => `${baseUrl}/api/forms/uploads/${fileId}/content`

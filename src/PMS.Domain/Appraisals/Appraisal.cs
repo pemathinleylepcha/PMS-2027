@@ -51,6 +51,15 @@ public sealed class Appraisal : Entity
     /// <summary>The reviewer's note when settling a disputed appraisal.</summary>
     public string? ReviewerComment { get; set; }
 
+    /// <summary>
+    /// The reviewer's per-section adjustments as JSON, keyed by section id. Kept as text so the store
+    /// does not need a complex-type mapping for a value that is only ever read back whole.
+    /// </summary>
+    public string? ReviewerAdjustmentsJson { get; set; }
+
+    /// <summary>The appraiser's total after the reviewer's adjustments, out of 100.</summary>
+    public decimal? ReviewedScore { get; set; }
+
     public DateTimeOffset? ReviewedAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
@@ -114,7 +123,11 @@ public sealed class Appraisal : Entity
     /// keeps every move inside the state machine. Returns false when the appraisal is not awaiting a
     /// reviewer, so an undisputed appraisal cannot be settled this way.
     /// </summary>
-    public bool TryRecordReviewerDecision(string? comment, DateTimeOffset at)
+    public bool TryRecordReviewerDecision(
+        string? comment,
+        string? adjustmentsJson,
+        decimal? reviewedScore,
+        DateTimeOffset at)
     {
         if (Status == AppraisalStatus.RejectedByFaculty)
         {
@@ -132,6 +145,8 @@ public sealed class Appraisal : Entity
         }
 
         ReviewerComment = comment;
+        ReviewerAdjustmentsJson = adjustmentsJson;
+        ReviewedScore = reviewedScore;
         ReviewedAt = at;
         Status = AppraisalStatus.ForwardedToHr;
         ModifiedAt = at;

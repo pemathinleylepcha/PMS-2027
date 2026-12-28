@@ -81,7 +81,8 @@ public sealed record RecordFacultyDecisionCommand(
 public sealed record RecordReviewerDecisionCommand(
     Guid AppraisalId,
     string? Comment,
-    Guid ActorUserId);
+    Guid ActorUserId,
+    IReadOnlyDictionary<string, decimal>? Adjustments = null);
 
 /// <summary>
 /// One person in an appraiser's team, with whether their self-appraisal has arrived. A row with no
@@ -99,6 +100,7 @@ public sealed record TeamAppraisalRow(
     string? Status,
     decimal? SelfScore,
     decimal? AppraiserScore,
+    string? Decision,
     DateTimeOffset? SubmittedAt);
 
 /// <summary>An appraisal as it appears in a list.</summary>
@@ -137,6 +139,9 @@ public sealed record AppraisalDetail(
     string? Decision,
     string? DecisionComment,
     DateTimeOffset? DecidedAt,
+    string? ReviewerComment,
+    string? ReviewerAdjustmentsJson,
+    decimal? ReviewedScore,
     string SelfDataJson,
     string? AppraiserDataJson,
     DateTimeOffset CreatedAt,

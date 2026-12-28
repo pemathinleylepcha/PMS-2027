@@ -1,4 +1,4 @@
-import { getAppraisalStates, listAppraisals, listSubmissions, listTemplates } from '../api/client'
+import { getAppraisalStates, listAppraisals, listSubmissions, listTemplates, listUsers } from '../api/client'
 import { useAuth } from '../auth/context'
 import { useAsync } from '../hooks/useAsync'
 import { formatDateTime } from '../lib/format'
@@ -12,6 +12,15 @@ export function DashboardPage() {
   const submissions = useAsync(listSubmissions, [])
   const states = useAsync(getAppraisalStates, [])
   const appraisals = useAsync(listAppraisals, [])
+
+  const isOversight = ['Administrator', 'Hr', 'ViceChancellor', 'Dean', 'Reviewer'].some((role) =>
+    user?.roles.includes(role),
+  )
+  const people = useAsync(() => (isOversight ? listUsers() : Promise.resolve([])), [isOversight])
+  const directory = people.result.state === 'ready' ? people.result.data : []
+  const allAppraisals = appraisals.result.state === 'ready' ? appraisals.result.data : []
+  const countByStatus = (status: string) =>
+    allAppraisals.filter((item) => item.status === status).length
 
   const myAppraisals = appraisals.result.state === 'ready' ? appraisals.result.data : []
   const awaitingDecision = myAppraisals.filter(
@@ -94,6 +103,51 @@ export function DashboardPage() {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {isOversight && (
+        <section className="panel" aria-labelledby="oversight-heading">
+          <div className="panel__head">
+            <h2 id="oversight-heading">Progress across the institution</h2>
+            <button type="button" className="link" onClick={() => navigate('/submissions')}>
+              Submission statistics
+            </button>
+          </div>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Stage</th>
+                <th scope="col">Appraisals</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">People in the directory</th>
+                <td>{directory.length}</td>
+              </tr>
+              <tr>
+                <th scope="row">Self appraisal pending (appraiser)</th>
+                <td>{countByStatus('SubmittedToHod')}</td>
+              </tr>
+              <tr>
+                <th scope="row">Appraiser completed (faculty decision)</th>
+                <td>{countByStatus('HodAssessmentCompleted')}</td>
+              </tr>
+              <tr>
+                <th scope="row">Satisfied</th>
+                <td>{countByStatus('AcceptedByFaculty')}</td>
+              </tr>
+              <tr>
+                <th scope="row">Not satisfied (reviewer pending)</th>
+                <td>{countByStatus('RejectedByFaculty')}</td>
+              </tr>
+              <tr>
+                <th scope="row">Reviewer completed</th>
+                <td>{countByStatus('ForwardedToHr')}</td>
+              </tr>
             </tbody>
           </table>
         </section>

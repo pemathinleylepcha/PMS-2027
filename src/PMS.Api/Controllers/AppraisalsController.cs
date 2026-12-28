@@ -239,7 +239,7 @@ public sealed class AppraisalsController(IAppraisalService appraisals) : Control
         }
 
         var result = await appraisals.RecordReviewerDecisionAsync(
-            new RecordReviewerDecisionCommand(id, request.Comment, userId.Value),
+            new RecordReviewerDecisionCommand(id, request.Comment, userId.Value, request.Adjustments),
             cancellationToken).ConfigureAwait(false);
 
         if (!result.Succeeded || result.Value is null)
@@ -340,6 +340,11 @@ public sealed class AppraisalsController(IAppraisalService appraisals) : Control
         appraisal.Decision,
         appraisal.DecisionComment,
         appraisal.DecidedAt,
+        appraisal.ReviewerComment,
+        appraisal.ReviewerAdjustmentsJson is null
+            ? null
+            : JsonElement.Parse(appraisal.ReviewerAdjustmentsJson),
+        appraisal.ReviewedScore,
         JsonElement.Parse(appraisal.SelfDataJson),
         appraisal.AppraiserDataJson is null ? null : JsonElement.Parse(appraisal.AppraiserDataJson),
         appraisal.CreatedAt,

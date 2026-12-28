@@ -245,7 +245,7 @@ public sealed class FormsController(
     public async Task<ActionResult<IReadOnlyList<FormSubmissionResponse>>> ListSubmissionsAsync(
         CancellationToken cancellationToken)
     {
-        var isOversight = CanAuthorForms();
+        var isOversight = CanOverseeAll();
         var userId = User.GetUserId();
 
         if (!isOversight && userId is null)
@@ -258,8 +258,17 @@ public sealed class FormsController(
         if (!isOversight && userId is { } callerId)
         {
             var team = await directory.SubtreeAsync(callerId, cancellationToken).ConfigureAwait(false);
+            var profile = await directory.GetAsync(callerId, cancellationToken).ConfigureAwait(false);
 
-            scope = [callerId, .. team.Select(member => member.Id)];
+            var scopeIds = new List<Guid> { callerId };
+            scopeIds.AddRange(team.Select(member => member.Id));
+
+            if (profile.Succeeded && profile.Value?.AppraiserUserId is { } appraiserId)
+            {
+                scopeIds.Add(appraiserId);
+            }
+
+            scope = scopeIds;
         }
 
         var submissions = await forms
@@ -498,6 +507,16 @@ public sealed class FormsController(
     /// <summary>True when the caller may author forms and read submissions they do not own.</summary>
     private bool CanAuthorForms() =>
         User.IsInRole(PmsRoles.Administrator) || User.IsInRole(PmsRoles.Hr);
+
+    /// <summary>
+    /// True for the roles that see every submission rather than their own reporting subtree: the authors,
+    /// plus the reviewer and the executive oversight the appraisal cycle reports up to.
+    /// </summary>
+    private bool CanOverseeAll() =>
+        CanAuthorForms()
+        || User.IsInRole(PmsRoles.Dean)
+        || User.IsInRole(PmsRoles.ViceChancellor)
+        || User.IsInRole(PmsRoles.Reviewer);
 
     /// <summary>The caller's directory profile, or null when the token names nobody in the directory.</summary>
     private async Task<UserProfile?> CurrentProfileAsync(CancellationToken cancellationToken)

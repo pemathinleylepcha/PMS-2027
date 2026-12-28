@@ -197,7 +197,7 @@ public sealed class FormTests(PmsApiFactory factory)
     }
 
     [Fact]
-    public async Task Faculty_sees_only_their_own_submissions()
+    public async Task Faculty_sees_their_own_submissions_and_their_appraisers()
     {
         using var client = factory.CreateClient();
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
@@ -230,7 +230,9 @@ public sealed class FormTests(PmsApiFactory factory)
 
         Assert.NotNull(own);
         Assert.NotEmpty(own);
-        Assert.All(own, submission => Assert.Equal("faculty@pms.local", submission.SubmittedByEmail));
+        Assert.Contains(own, submission => submission.SubmittedByEmail == "faculty@pms.local");
+        Assert.Contains(own, submission => submission.SubmittedByEmail == "hod@pms.local");
+        Assert.DoesNotContain(own, submission => submission.SubmittedByEmail == "admin@pms.local");
 
         var all = await TestApi.GetAsync<List<SubmissionDto>>(client, adminToken, "/api/forms/submissions");
 

@@ -57,8 +57,10 @@ export function TeamPage() {
                   <tr>
                     <th scope="col">Person</th>
                     <th scope="col">Department</th>
-                    <th scope="col">Self score</th>
+                    <th scope="col">Self (A)</th>
+                    <th scope="col">Appraiser (B)</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Decision</th>
                     <th scope="col">Action</th>
                   </tr>
                 </thead>
@@ -78,6 +80,7 @@ export function TeamPage() {
                       </td>
                       <td>{row.department}</td>
                       <td>{row.selfScore === null ? '—' : row.selfScore.toFixed(2)}</td>
+                      <td>{row.appraiserScore === null ? '—' : row.appraiserScore.toFixed(2)}</td>
                       <td>
                         {row.hasSubmitted ? (
                           <span className="tag tag--ok">{row.status}</span>
@@ -85,6 +88,7 @@ export function TeamPage() {
                           <span className="tag">Not submitted</span>
                         )}
                       </td>
+                      <td>{row.decision ?? '—'}</td>
                       <td>
                         {row.appraisalId ? (
                           <button

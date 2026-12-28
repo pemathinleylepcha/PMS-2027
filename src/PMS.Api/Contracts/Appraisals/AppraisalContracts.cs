@@ -20,7 +20,9 @@ public sealed record RecordDecisionRequest(
     string? Comment);
 
 /// <summary>The reviewer's note when settling a disputed appraisal.</summary>
-public sealed record RecordReviewerDecisionRequest(string? Comment);
+public sealed record RecordReviewerDecisionRequest(
+    string? Comment,
+    IReadOnlyDictionary<string, decimal>? Adjustments = null);
 
 /// <summary>One person in an appraiser's team, with whether their self-appraisal has arrived.</summary>
 public sealed record TeamAppraisalRowResponse(
@@ -70,6 +72,9 @@ public sealed record AppraisalDetailResponse(
     string? Decision,
     string? DecisionComment,
     DateTimeOffset? DecidedAt,
+    string? ReviewerComment,
+    JsonElement? ReviewerAdjustments,
+    decimal? ReviewedScore,
     JsonElement SelfData,
     JsonElement? AppraiserData,
     DateTimeOffset CreatedAt,

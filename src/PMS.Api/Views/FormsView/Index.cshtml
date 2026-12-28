@@ -27,7 +27,7 @@ else
                     <th scope="col">Fields</th>
                     <th scope="col">Self (A)</th>
                     <th scope="col">Appraiser (B)</th>
-                    <th scope="col">Status</th>
+                    <th scope="col">Progress</th>
                     <th scope="col"></th>
                 </tr>
             </thead>
@@ -43,7 +43,7 @@ else
                         <td class="is-numeric">@template.FieldCount</td>
                         <td class="is-numeric">@(appraisal is null ? "—" : appraisal.SelfScore.ToString("0.##"))</td>
                         <td class="is-numeric">@(appraisal?.AppraiserScore is null ? "—" : appraisal.AppraiserScore.Value.ToString("0.##"))</td>
-                        <td>@(appraisal is null ? template.PublishedAt : appraisal.Status)</td>
+                        <td>@FormsIndexView.ProgressFor(appraisal)</td>
                         <td>
                             @if (appraisal is null)
                             {

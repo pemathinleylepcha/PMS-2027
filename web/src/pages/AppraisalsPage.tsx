@@ -33,6 +33,11 @@ export function AppraisalsPage() {
 
   const rows = appraisals.result.state === 'ready' ? appraisals.result.data : []
   const waiting = rows.filter((row) => actionFor(row, user?.id) !== null)
+  const disagreements = rows.filter((row) => row.status === 'RejectedByFaculty')
+  const ordered = [...rows].sort((a, b) => {
+    const rank = (status: string) => (status === 'RejectedByFaculty' ? 0 : 1)
+    return rank(a.status) - rank(b.status)
+  })
 
   return (
     <>
@@ -69,6 +74,13 @@ export function AppraisalsPage() {
         </p>
       )}
 
+      {disagreements.length > 0 && (
+        <p className="notice notice--danger" role="status">
+          {disagreements.length} disagreement{disagreements.length === 1 ? '' : 's'} waiting for the
+          reviewer, listed first.
+        </p>
+      )}
+
       {rows.length > 0 && (
         <section className="panel">
           <table className="table">
@@ -85,7 +97,7 @@ export function AppraisalsPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((appraisal) => {
+              {ordered.map((appraisal) => {
                 const action = actionFor(appraisal, user?.id)
 
                 return (
