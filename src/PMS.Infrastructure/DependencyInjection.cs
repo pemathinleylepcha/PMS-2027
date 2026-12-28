@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using PMS.Application.Appraisals.Abstractions;
 using PMS.Application.Campaigns;
 using PMS.Application.Common.Abstractions;
 using PMS.Application.Forms;
 using PMS.Application.Forms.Abstractions;
 using PMS.Application.Identity.Abstractions;
 using PMS.Application.Seeding;
+using PMS.Infrastructure.Appraisals;
 using PMS.Infrastructure.Authentication;
 using PMS.Infrastructure.Caching;
 using PMS.Infrastructure.Email;
@@ -143,6 +145,7 @@ public static class DependencyInjection
         // touching the application layer, which only depends on the abstractions.
         services.AddSingleton<IUserStore, InMemoryUserStore>();
         services.AddSingleton<ICampaignStore, InMemoryCampaignStore>();
+        services.AddSingleton<IAppraisalStore, InMemoryAppraisalStore>();
         services.AddSingleton<ISessionStore, InMemorySessionStore>();
         services.AddSingleton<IRefreshTokenStore, InMemoryRefreshTokenStore>();
         services.AddSingleton<ILoginLinkStore, InMemoryLoginLinkStore>();

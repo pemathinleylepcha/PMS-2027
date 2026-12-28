@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using PMS.Application.Appraisals;
 using PMS.Application.Campaigns;
 using PMS.Application.Common;
 using PMS.Application.Common.Abstractions;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IFormService, FormService>();
         services.AddScoped<IUserDirectory, UserDirectory>();
         services.AddScoped<ICampaignService, CampaignService>();
+        services.AddScoped<IAppraisalService, AppraisalService>();
 
         return services;
     }
