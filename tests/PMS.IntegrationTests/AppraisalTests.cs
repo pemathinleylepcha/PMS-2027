@@ -33,7 +33,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-teaching-only");
+        var templateId = await TemplateIdAsync(client, "appraisal-teaching-only");
         var appraiserId = await UserIdAsync(client, token, "hod@pms.local");
 
         var created = await TestApi.PostAsync<AppraisalDto>(
@@ -187,7 +187,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
     {
         using var client = factory.CreateClient();
         var token = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
-        var templateId = await TemplateIdAsync(client, token, "appraisal-probationer");
+        var templateId = await TemplateIdAsync(client, "appraisal-probationer");
 
         await TestApi.PostAsync<AppraisalDto>(
             client,
@@ -289,7 +289,7 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         Assert.NotNull(created);
 
         var token = await TestApi.SignInAsync(factory, client, email);
-        var templateId = await TemplateIdAsync(client, token, "appraisal-dean");
+        var templateId = await TemplateIdAsync(client, "appraisal-dean");
 
         using var response = await TestApi.SendAsync(
             client,
@@ -301,9 +301,9 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    private static async Task<AppraisalDto> StartAsync(HttpClient client, string token, string templateKey)
+    private async Task<AppraisalDto> StartAsync(HttpClient client, string token, string templateKey)
     {
-        var templateId = await TemplateIdAsync(client, token, templateKey);
+        var templateId = await TemplateIdAsync(client, templateKey);
 
         var created = await TestApi.PostAsync<AppraisalDto>(
             client,
@@ -316,11 +316,17 @@ public sealed class AppraisalTests(PmsApiFactory factory)
         return created;
     }
 
-    private static async Task<Guid> TemplateIdAsync(HttpClient client, string token, string templateKey)
+    /// <summary>
+    /// The catalogue is filtered to the caller's assigned form, so it is read as an administrator to
+    /// find a template by key.
+    /// </summary>
+    private async Task<Guid> TemplateIdAsync(HttpClient client, string templateKey)
     {
+        var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
         var templates = await TestApi.GetAsync<IReadOnlyList<TemplateDto>>(
             client,
-            token,
+            adminToken,
             "/api/forms/templates");
 
         Assert.NotNull(templates);

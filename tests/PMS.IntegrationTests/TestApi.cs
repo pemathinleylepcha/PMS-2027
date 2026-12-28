@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace PMS.IntegrationTests;
 
@@ -84,6 +85,46 @@ internal static class TestApi
         response.EnsureSuccessStatusCode();
 
         return await response.Content.ReadFromJsonAsync<T>();
+    }
+
+    /// <summary>
+    /// Assigns <paramref name="templateId"/> to the person with <paramref name="email"/>, so a test can
+    /// submit it. A person is assigned a form rather than choosing one, so a submission of an unassigned
+    /// form is refused.
+    /// </summary>
+    public static async Task AssignFormAsync(
+        HttpClient client,
+        string adminToken,
+        Guid templateId,
+        string formKey,
+        string email)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+
+        using var users = await SendAsync(client, adminToken, HttpMethod.Get, "/api/users");
+        users.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await users.Content.ReadAsStringAsync());
+
+        var id = document.RootElement
+            .EnumerateArray()
+            .First(user => string.Equals(
+                user.GetProperty("email").GetString(),
+                email,
+                StringComparison.OrdinalIgnoreCase))
+            .GetProperty("id")
+            .GetGuid();
+
+        var userIds = new[] { id };
+
+        using var response = await SendAsync(
+            client,
+            adminToken,
+            HttpMethod.Post,
+            "/api/users/assign-form",
+            new { templateId, formKey, userIds });
+
+        response.EnsureSuccessStatusCode();
     }
 
     internal sealed record LoginDto(LoginTokensDto Tokens);

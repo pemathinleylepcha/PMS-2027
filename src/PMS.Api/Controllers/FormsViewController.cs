@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using PMS.Api.Authentication;
 using PMS.Api.Models;
 using PMS.Application.Forms;
+using PMS.Application.Identity;
 using PMS.Domain.Forms;
+using PMS.Domain.Identity;
 
 namespace PMS.Api.Controllers;
 
@@ -14,16 +16,30 @@ namespace PMS.Api.Controllers;
 /// validated by <see cref="IFormService"/> against the published schema, never by the page.
 /// </summary>
 [Route("forms")]
-public sealed class FormsViewController(IFormService forms) : Controller
+public sealed class FormsViewController(IFormService forms, IUserDirectory directory) : Controller
 {
-    /// <summary>Lists published templates.</summary>
+    /// <summary>
+    /// Lists published templates. A signed-in person sees only the form assigned to them, because a
+    /// person is assigned a form rather than choosing one.
+    /// </summary>
     [AllowAnonymous]
     [HttpGet("")]
     public async Task<IActionResult> IndexAsync(CancellationToken cancellationToken)
     {
         var templates = await forms.ListTemplatesAsync(false, cancellationToken).ConfigureAwait(false);
 
-        return View(templates);
+        var profile = await CurrentProfileAsync(cancellationToken).ConfigureAwait(false);
+
+        if (profile is null || CanAuthorForms())
+        {
+            return View(templates);
+        }
+
+        var assigned = templates
+            .Where(template => IsAssigned(profile, template.Id, template.Key))
+            .ToArray();
+
+        return View(assigned);
     }
 
     /// <summary>Renders one published template as plain fields.</summary>
@@ -39,6 +55,13 @@ public sealed class FormsViewController(IFormService forms) : Controller
         }
 
         if (result.Value.Status != nameof(FormTemplateStatus.Published))
+        {
+            return NotFound();
+        }
+
+        var profile = await CurrentProfileAsync(cancellationToken).ConfigureAwait(false);
+
+        if (profile is not null && !CanAuthorForms() && !IsAssigned(profile, result.Value.Id, result.Value.Key))
         {
             return NotFound();
         }
@@ -83,6 +106,21 @@ public sealed class FormsViewController(IFormService forms) : Controller
         if (userId is null || string.IsNullOrWhiteSpace(email))
         {
             return Challenge();
+        }
+
+        var profile = await CurrentProfileAsync(cancellationToken).ConfigureAwait(false);
+
+        if (profile is not null && !CanAuthorForms())
+        {
+            if (AppraisalParticipation.IsPassive(profile.Roles))
+            {
+                return Forbid();
+            }
+
+            if (!IsAssigned(profile, result.Value.Id, result.Value.Key))
+            {
+                return NotFound();
+            }
         }
 
         var form = await Request.ReadFormAsync(cancellationToken).ConfigureAwait(false);
@@ -191,4 +229,33 @@ public sealed class FormsViewController(IFormService forms) : Controller
 
         return values;
     }
+
+    /// <summary>True when the caller authors forms, so the assignment rule does not apply to them.</summary>
+    private bool CanAuthorForms() =>
+        User.IsInRole(PmsRoles.Administrator) || User.IsInRole(PmsRoles.Hr);
+
+    /// <summary>The caller's directory profile, or null when the cookie names nobody in the directory.</summary>
+    private async Task<UserProfile?> CurrentProfileAsync(CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+
+        if (userId is null)
+        {
+            return null;
+        }
+
+        var result = await directory.GetAsync(userId.Value, cancellationToken).ConfigureAwait(false);
+
+        return result.Succeeded ? result.Value : null;
+    }
+
+    /// <summary>
+    /// True when <paramref name="templateId"/> is the form assigned to <paramref name="profile"/>. The id
+    /// is authoritative; the key is the fallback for a profile assigned before ids were recorded.
+    /// </summary>
+    private static bool IsAssigned(UserProfile profile, Guid templateId, string templateKey) =>
+        profile.AssignedFormTemplateId is { } assigned
+            ? assigned == templateId
+            : !string.IsNullOrWhiteSpace(profile.AssignedFormKey)
+                && string.Equals(profile.AssignedFormKey, templateKey, StringComparison.Ordinal);
 }

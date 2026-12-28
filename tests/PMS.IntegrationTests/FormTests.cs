@@ -124,6 +124,8 @@ public sealed class FormTests(PmsApiFactory factory)
         var template = await CreatePublishedAsync(client, adminToken);
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
 
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "faculty@pms.local");
+
         using var response = await TestApi.SendAsync(
             client,
             facultyToken,
@@ -149,6 +151,8 @@ public sealed class FormTests(PmsApiFactory factory)
         var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
         var template = await CreatePublishedAsync(client, adminToken);
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
+
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "faculty@pms.local");
 
         using var response = await TestApi.SendAsync(
             client,
@@ -200,6 +204,9 @@ public sealed class FormTests(PmsApiFactory factory)
         var template = await CreatePublishedAsync(client, adminToken);
         var facultyToken = await TestApi.SignInAsync(factory, client, "faculty@pms.local");
         var hodToken = await TestApi.SignInAsync(factory, client, "hod@pms.local");
+
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "faculty@pms.local");
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "hod@pms.local");
 
         using var facultySubmission = await TestApi.SendAsync(
             client,

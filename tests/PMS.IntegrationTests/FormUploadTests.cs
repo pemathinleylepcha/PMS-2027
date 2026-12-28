@@ -122,6 +122,10 @@ public sealed class FormUploadTests(PmsApiFactory factory)
 
         var template = await CreatePublishedAsync(client);
 
+        var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "hod@pms.local");
+
         using var submission = await TestApi.SendAsync(
             client,
             otherToken,
@@ -156,6 +160,10 @@ public sealed class FormUploadTests(PmsApiFactory factory)
         Assert.NotNull(upload);
 
         var template = await CreatePublishedAsync(client);
+
+        var adminToken = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, adminToken, template.Id, template.Key, "faculty@pms.local");
 
         using var submission = await TestApi.SendAsync(
             client,
@@ -243,5 +251,5 @@ public sealed class FormUploadTests(PmsApiFactory factory)
 
     private sealed record UploadDto(Guid Id, string FileName, string ContentType, long SizeBytes);
 
-    private sealed record TemplateDto(Guid Id, string Status);
+    private sealed record TemplateDto(Guid Id, string Key, string Status);
 }

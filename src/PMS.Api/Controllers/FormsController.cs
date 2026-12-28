@@ -32,8 +32,9 @@ public sealed class FormsController(
         Ok(new FormFieldTypesResponse(FormFieldTypes.All));
 
     /// <summary>
-    /// Lists templates. Published templates are visible to everyone; drafts and archived versions only
-    /// to an administrator.
+    /// Lists templates. An author sees every version; everyone else sees only the one form assigned to
+    /// them, because a person is assigned a form rather than choosing one. Drafts and archived versions
+    /// stay hidden from non-authors.
     /// </summary>
     [HttpGet("templates")]
     [ProducesResponseType<IReadOnlyList<FormTemplateSummaryResponse>>(StatusCodes.Status200OK)]
@@ -43,7 +44,23 @@ public sealed class FormsController(
         var includeUnpublished = CanAuthorForms();
         var templates = await forms.ListTemplatesAsync(includeUnpublished, cancellationToken).ConfigureAwait(false);
 
-        return Ok(templates.Select(ToResponse).ToArray());
+        if (includeUnpublished)
+        {
+            return Ok(templates.Select(ToResponse).ToArray());
+        }
+
+        var profile = await CurrentProfileAsync(cancellationToken).ConfigureAwait(false);
+
+        if (profile is null)
+        {
+            return Ok(Array.Empty<FormTemplateSummaryResponse>());
+        }
+
+        var assigned = templates
+            .Where(template => IsAssigned(profile, template.Id, template.Key))
+            .ToArray();
+
+        return Ok(assigned.Select(ToResponse).ToArray());
     }
 
     /// <summary>Returns one template with its configuration.</summary>
@@ -189,6 +206,13 @@ public sealed class FormsController(
         if (userId is null || string.IsNullOrWhiteSpace(email))
         {
             return Unauthorized();
+        }
+
+        var refusal = await RefuseUnassignedSubmissionAsync(id, userId.Value, cancellationToken).ConfigureAwait(false);
+
+        if (refusal is not null)
+        {
+            return refusal;
         }
 
         var result = await forms.SubmitAsync(
@@ -472,4 +496,105 @@ public sealed class FormsController(
     /// <summary>True when the caller may author forms and read submissions they do not own.</summary>
     private bool CanAuthorForms() =>
         User.IsInRole(PmsRoles.Administrator) || User.IsInRole(PmsRoles.Hr);
+
+    /// <summary>The caller's directory profile, or null when the token names nobody in the directory.</summary>
+    private async Task<UserProfile?> CurrentProfileAsync(CancellationToken cancellationToken)
+    {
+        var userId = User.GetUserId();
+
+        if (userId is null)
+        {
+            return null;
+        }
+
+        var result = await directory.GetAsync(userId.Value, cancellationToken).ConfigureAwait(false);
+
+        return result.Succeeded ? result.Value : null;
+    }
+
+    /// <summary>
+    /// True when <paramref name="templateId"/> is the form assigned to <paramref name="profile"/>. The id
+    /// is authoritative; the key is the fallback for a profile assigned before ids were recorded.
+    /// </summary>
+    private static bool IsAssigned(UserProfile profile, Guid templateId, string templateKey) =>
+        profile.AssignedFormTemplateId is { } assigned
+            ? assigned == templateId
+            : !string.IsNullOrWhiteSpace(profile.AssignedFormKey)
+                && string.Equals(profile.AssignedFormKey, templateKey, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Refuses a submission the caller is not entitled to make: a passive participant never fills a form,
+    /// and nobody may submit a form other than the one assigned to them. Returns null when allowed.
+    /// </summary>
+    private async Task<ObjectResult?> RefuseUnassignedSubmissionAsync(
+        Guid templateId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        if (CanAuthorForms())
+        {
+            return null;
+        }
+
+        var profileResult = await directory.GetAsync(userId, cancellationToken).ConfigureAwait(false);
+
+        if (!profileResult.Succeeded || profileResult.Value is null)
+        {
+            return null;
+        }
+
+        var profile = profileResult.Value;
+
+        if (AppraisalParticipation.IsPassive(profile.Roles))
+        {
+            return Problem(
+                title: "Form not open to this role",
+                detail: "This role reviews or administers appraisals and does not fill a form.",
+                statusCode: StatusCodes.Status403Forbidden,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "FORM_ROLE_PASSIVE"
+                });
+        }
+
+        if (profile.AssignedFormTemplateId is null && string.IsNullOrWhiteSpace(profile.AssignedFormKey))
+        {
+            return Problem(
+                title: "No form assigned",
+                detail: "No appraisal form is assigned to you yet. An administrator assigns one.",
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "FORM_NOT_ASSIGNED"
+                });
+        }
+
+        var templateResult = await forms.GetTemplateAsync(templateId, cancellationToken).ConfigureAwait(false);
+
+        if (!templateResult.Succeeded || templateResult.Value is null)
+        {
+            return null;
+        }
+
+        // A draft or archived template is refused by the service with its own code, so the assignment
+        // rule does not mask that answer.
+        if (templateResult.Value.Status != nameof(FormTemplateStatus.Published))
+        {
+            return null;
+        }
+
+        if (IsAssigned(profile, templateResult.Value.Id, templateResult.Value.Key))
+        {
+            return null;
+        }
+
+        return Problem(
+            title: "Form not assigned to you",
+            detail: "You may only submit the appraisal form assigned to you.",
+            statusCode: StatusCodes.Status403Forbidden,
+            extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["code"] = "FORM_NOT_ASSIGNED_TO_YOU"
+            });
+    }
 }

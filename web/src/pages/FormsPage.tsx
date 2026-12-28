@@ -10,8 +10,10 @@ export function FormsPage() {
       <header className="page__head">
         <div>
           <p className="eyebrow">Forms</p>
-          <h1>Appraisal forms</h1>
-          <p className="muted">Published templates you can complete. Each one is versioned and scored.</p>
+          <h1>Your appraisal form</h1>
+          <p className="muted">
+            The form assigned to you. It is versioned and scored; you do not choose between forms.
+          </p>
         </div>
       </header>
 
@@ -22,7 +24,9 @@ export function FormsPage() {
 
       {templates.result.state === 'ready' && templates.result.data.length === 0 && (
         <section className="panel">
-          <p className="muted">No published forms yet. An administrator publishes a template first.</p>
+          <p className="muted">
+            No form is assigned to you yet. An administrator assigns one from the Users tab.
+          </p>
         </section>
       )}
 

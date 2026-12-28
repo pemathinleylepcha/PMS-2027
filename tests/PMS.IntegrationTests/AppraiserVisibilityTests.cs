@@ -33,6 +33,9 @@ public sealed class AppraiserVisibilityTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
         var template = await CreatePublishedAsync(client);
         var faculty = await TestApi.SignInAsync(factory, client, "faculty9@pms.local");
+        var admin = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, admin, template.Id, template.Key, "faculty9@pms.local");
         var appraiser = await TestApi.SignInAsync(factory, client, "appraiser5@pms.local");
 
         var submission = await TestApi.PostAsync<SubmissionDto>(
@@ -63,6 +66,9 @@ public sealed class AppraiserVisibilityTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
         var template = await CreatePublishedAsync(client);
         var faculty = await TestApi.SignInAsync(factory, client, "faculty9@pms.local");
+        var admin = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, admin, template.Id, template.Key, "faculty9@pms.local");
         var appraiser = await TestApi.SignInAsync(factory, client, "appraiser5@pms.local");
 
         var submission = await TestApi.PostAsync<SubmissionDto>(
@@ -91,6 +97,9 @@ public sealed class AppraiserVisibilityTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
         var template = await CreatePublishedAsync(client);
         var faculty = await TestApi.SignInAsync(factory, client, "faculty9@pms.local");
+        var admin = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, admin, template.Id, template.Key, "faculty9@pms.local");
         var outsider = await TestApi.SignInAsync(factory, client, "faculty1@pms.local");
 
         var submission = await TestApi.PostAsync<SubmissionDto>(
@@ -126,6 +135,9 @@ public sealed class AppraiserVisibilityTests(PmsApiFactory factory)
         using var client = factory.CreateClient();
         var template = await CreatePublishedAsync(client);
         var faculty = await TestApi.SignInAsync(factory, client, "faculty9@pms.local");
+        var admin = await TestApi.SignInAsync(factory, client, "admin@pms.local");
+
+        await TestApi.AssignFormAsync(client, admin, template.Id, template.Key, "faculty9@pms.local");
         var appraiser = await TestApi.SignInAsync(factory, client, "appraiser5@pms.local");
 
         var submission = await TestApi.PostAsync<SubmissionDto>(
