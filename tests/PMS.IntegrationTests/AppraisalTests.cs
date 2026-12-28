@@ -362,33 +362,33 @@ public sealed class AppraisalTests(PmsApiFactory factory)
 
     private static Dictionary<string, object> SelfAnswers() => new(StringComparer.Ordinal)
     {
-        ["teachingDelivery"] = 18,
-        ["teachingMaterial"] = 9,
-        ["researchOutput"] = 20,
-        ["researchQuality"] = 12,
-        ["serviceDuties"] = 13,
-        ["developmentActivity"] = 17,
-        ["mentoringSupport"] = 9
+        ["academic_q1"] = 8,
+        ["academic_q2"] = 12,
+        ["research_q1"] = 30,
+        ["research_q2"] = 15,
+        ["service_q1"] = 4,
+        ["administration_q1"] = 15,
+        ["competencies_q1"] = 8
     };
 
     private static Dictionary<string, object> SelfAnswersWithoutResearch() => new(StringComparer.Ordinal)
     {
-        ["teachingDelivery"] = 18,
-        ["teachingMaterial"] = 9,
-        ["serviceDuties"] = 13,
-        ["developmentActivity"] = 17,
-        ["mentoringSupport"] = 9
+        ["academic_q1"] = 8,
+        ["academic_q2"] = 12,
+        ["service_q1"] = 4,
+        ["administration_q1"] = 15,
+        ["competencies_q1"] = 8
     };
 
     private static Dictionary<string, object> AppraiserAnswers() => new(StringComparer.Ordinal)
     {
-        ["teachingDelivery"] = 15,
-        ["teachingMaterial"] = 8,
-        ["researchOutput"] = 18,
-        ["researchQuality"] = 10,
-        ["serviceDuties"] = 12,
-        ["developmentActivity"] = 16,
-        ["mentoringSupport"] = 8
+        ["academic_q1"] = 7,
+        ["academic_q2"] = 10,
+        ["research_q1"] = 25,
+        ["research_q2"] = 12,
+        ["service_q1"] = 3,
+        ["administration_q1"] = 12,
+        ["competencies_q1"] = 7
     };
 
     private sealed record TemplateDto(Guid Id, string Key, string Title);

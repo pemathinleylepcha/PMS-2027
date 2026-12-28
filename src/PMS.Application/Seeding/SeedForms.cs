@@ -1,12 +1,14 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 
 namespace PMS.Application.Seeding;
 
 /// <summary>
-/// The master appraisal form and the ten variants derived from it. Every variant shares the master's
-/// sections and questions; only the section weightages differ, and a variant may drop a section
-/// entirely (a teaching-only role carries no research section). Each variant's weightages total 100.
+/// The master appraisal form and the ten variants derived from it. The sections and questions come
+/// from <see cref="QuestionBank"/>; only the section weightages differ per variant, and a variant may
+/// drop a section entirely (a teaching-only role carries no research section). Each variant's
+/// weightages total 100.
 /// </summary>
 public static class SeedForms
 {
@@ -20,33 +22,16 @@ public static class SeedForms
     public sealed record FormVariant(string Key, string Title, string Description, IReadOnlyDictionary<string, int> Weightages);
 
     /// <summary>
-    /// The five sections every variant is built from. Marks per section are fixed here, so the only
-    /// thing a variant changes is how much each section is worth.
+    /// The sections every variant is built from, taken from <see cref="QuestionBank"/>. The marks each
+    /// question carries are fixed by the bank, so the only thing a variant changes is how much each
+    /// section is worth.
     /// </summary>
     public static IReadOnlyList<MasterSection> MasterSections { get; } =
     [
-        new("teaching", "Teaching & Learning",
-        [
-            new("teachingDelivery", "How effectively do you plan and deliver your sessions?", 20),
-            new("teachingMaterial", "How current and complete is your course material?", 10)
-        ]),
-        new("research", "Research & Publications",
-        [
-            new("researchOutput", "How would you rate your research output this year?", 25),
-            new("researchQuality", "How would you rate the quality of your publications?", 15)
-        ]),
-        new("service", "Service & Administration",
-        [
-            new("serviceDuties", "How well do you discharge your administrative duties?", 15)
-        ]),
-        new("development", "Professional Development",
-        [
-            new("developmentActivity", "How committed are you to your professional development?", 20)
-        ]),
-        new("mentoring", "Student Mentoring",
-        [
-            new("mentoringSupport", "How effectively do you mentor and support students?", 10)
-        ])
+        .. QuestionBank.Load().Select(section => new MasterSection(
+            section.Id,
+            section.Title,
+            [.. section.Questions.Select(question => new MasterQuestion(question.Name, question.Label, question.MaxMarks))]))
     ];
 
     /// <summary>
@@ -59,61 +44,61 @@ public static class SeedForms
             "Balanced appraisal for a teaching and research role.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 25, ["research"] = 30, ["service"] = 15, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 30, ["research"] = 25, ["service"] = 15, ["administration"] = 10, ["competencies"] = 20
             }),
         new("appraisal-associate-professor", "Faculty Appraisal — Associate Professor",
             "More weight on teaching, with research still central.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 30, ["research"] = 30, ["service"] = 10, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 30, ["research"] = 30, ["service"] = 10, ["administration"] = 10, ["competencies"] = 20
             }),
         new("appraisal-professor", "Faculty Appraisal — Professor",
             "Research-led appraisal for a senior professorial role.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 30, ["research"] = 35, ["service"] = 10, ["development"] = 15, ["mentoring"] = 10
+                ["academic"] = 25, ["research"] = 35, ["service"] = 10, ["administration"] = 15, ["competencies"] = 15
             }),
         new("appraisal-teaching-only", "Faculty Appraisal — Teaching Only",
             "No research section; its weight is redistributed across teaching and mentoring.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 40, ["service"] = 20, ["development"] = 20, ["mentoring"] = 20
+                ["academic"] = 45, ["service"] = 20, ["administration"] = 10, ["competencies"] = 25
             }),
         new("appraisal-research-intensive", "Faculty Appraisal — Research Intensive",
             "Research dominates, for a funded research position.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 20, ["research"] = 45, ["service"] = 10, ["development"] = 15, ["mentoring"] = 10
+                ["academic"] = 15, ["research"] = 50, ["service"] = 10, ["administration"] = 10, ["competencies"] = 15
             }),
         new("appraisal-hod", "Faculty Appraisal — Head of Department",
             "Service and administration carry more weight for a departmental head.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 20, ["research"] = 25, ["service"] = 25, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 20, ["research"] = 20, ["service"] = 15, ["administration"] = 30, ["competencies"] = 15
             }),
         new("appraisal-dean", "Faculty Appraisal — Dean",
             "Administration is the largest single section for a dean.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 15, ["research"] = 20, ["service"] = 35, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 10, ["research"] = 15, ["service"] = 15, ["administration"] = 45, ["competencies"] = 15
             }),
         new("appraisal-lab-instructor", "Faculty Appraisal — Lab Instructor",
             "Teaching and practical delivery lead; research is a small share.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 35, ["research"] = 10, ["service"] = 25, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 40, ["research"] = 5, ["service"] = 20, ["administration"] = 10, ["competencies"] = 25
             }),
         new("appraisal-visiting-faculty", "Faculty Appraisal — Visiting Faculty",
             "Teaching and development lead, with lighter service duties.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 30, ["research"] = 20, ["service"] = 20, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 35, ["research"] = 15, ["service"] = 20, ["administration"] = 10, ["competencies"] = 20
             }),
         new("appraisal-probationer", "Faculty Appraisal — Probationer",
             "Development weighted up for a faculty member in probation.",
             new Dictionary<string, int>(StringComparer.Ordinal)
             {
-                ["teaching"] = 30, ["research"] = 25, ["service"] = 15, ["development"] = 20, ["mentoring"] = 10
+                ["academic"] = 35, ["research"] = 20, ["service"] = 15, ["administration"] = 10, ["competencies"] = 20
             })
     ];
 
@@ -143,8 +128,8 @@ public static class SeedForms
             }
 
             builder.Append(CultureInfo.InvariantCulture, $"{{");
-            builder.Append(CultureInfo.InvariantCulture, $"\"id\":\"{section.Id}\",");
-            builder.Append(CultureInfo.InvariantCulture, $"\"title\":\"{section.Title}\",");
+            builder.Append(CultureInfo.InvariantCulture, $"\"id\":{JsonSerializer.Serialize(section.Id)},");
+            builder.Append(CultureInfo.InvariantCulture, $"\"title\":{JsonSerializer.Serialize(section.Title)},");
             builder.Append(CultureInfo.InvariantCulture, $"\"weightage\":{weightage},");
             builder.Append("\"fields\":[");
 
@@ -158,10 +143,10 @@ public static class SeedForms
                 }
 
                 builder.Append(CultureInfo.InvariantCulture, $"{{");
-                builder.Append(CultureInfo.InvariantCulture, $"\"name\":\"{question.Name}\",");
+                builder.Append(CultureInfo.InvariantCulture, $"\"name\":{JsonSerializer.Serialize(question.Name)},");
                 builder.Append("\"type\":\"number\",");
-                builder.Append(CultureInfo.InvariantCulture, $"\"label\":\"{question.Label}\",");
-                builder.Append("\"required\":true,");
+                builder.Append(CultureInfo.InvariantCulture, $"\"label\":{JsonSerializer.Serialize(question.Label)},");
+                builder.Append("\"required\":false,");
                 builder.Append(CultureInfo.InvariantCulture, $"\"maxMarks\":{question.MaxMarks}");
                 builder.Append('}');
             }

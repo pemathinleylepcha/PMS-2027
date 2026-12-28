@@ -363,11 +363,11 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
 
     private static Dictionary<string, object> Answers() => new(StringComparer.Ordinal)
     {
-        ["teachingDelivery"] = 18,
-        ["teachingMaterial"] = 9,
-        ["serviceDuties"] = 13,
-        ["developmentActivity"] = 17,
-        ["mentoringSupport"] = 9
+        ["academic_q1"] = 8,
+        ["academic_q2"] = 12,
+        ["service_q1"] = 4,
+        ["administration_q1"] = 15,
+        ["competencies_q1"] = 8
     };
 
     private static async Task<Guid> UserIdAsync(HttpClient client, string adminToken, string email)
@@ -385,13 +385,13 @@ public sealed class AppraisalScenarioTests(PmsApiFactory factory)
 
     private static Dictionary<string, object> AnswersWithResearch() => new(StringComparer.Ordinal)
     {
-        ["teachingDelivery"] = 18,
-        ["teachingMaterial"] = 9,
-        ["researchOutput"] = 20,
-        ["researchQuality"] = 12,
-        ["serviceDuties"] = 13,
-        ["developmentActivity"] = 17,
-        ["mentoringSupport"] = 9
+        ["academic_q1"] = 8,
+        ["academic_q2"] = 12,
+        ["research_q1"] = 30,
+        ["research_q2"] = 15,
+        ["service_q1"] = 4,
+        ["administration_q1"] = 15,
+        ["competencies_q1"] = 8
     };
 
     private sealed record TemplateDto(Guid Id, string Key, string Title);

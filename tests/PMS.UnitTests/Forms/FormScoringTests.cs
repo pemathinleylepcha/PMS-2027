@@ -155,8 +155,8 @@ public sealed class FormScoringTests
             assistant.Fields.Select(item => item.Name).Order(StringComparer.Ordinal),
             professor.Fields.Select(item => item.Name).Order(StringComparer.Ordinal));
 
-        Assert.Equal(25, assistant.Sections[0].Weightage);
-        Assert.Equal(30, professor.Sections[0].Weightage);
+        Assert.Equal(30, assistant.Sections[0].Weightage);
+        Assert.Equal(25, professor.Sections[0].Weightage);
     }
 
     private static Dictionary<string, JsonElement> Answers(params (string Name, decimal Value)[] values)

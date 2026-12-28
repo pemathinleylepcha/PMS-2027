@@ -531,3 +531,8 @@ id_ed25519
 secrets.json
 *.secrets.json
 
+# ---------------------------------------------------------------------------
+# PMS-2027 — the question bank stays local; the compiled-in copy seeds without it
+# ---------------------------------------------------------------------------
+Docs/pms_sections.json
+
