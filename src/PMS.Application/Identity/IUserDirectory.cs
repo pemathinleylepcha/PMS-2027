@@ -42,6 +42,15 @@ public interface IUserDirectory
         string? actor,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Creates or updates people from an import sheet. A person is matched by email, so the same sheet
+    /// can be run again without duplicating anybody, and a refused row never stops the rest.
+    /// </summary>
+    Task<UserImportResult> ImportFromSheetAsync(
+        IReadOnlyList<UserImportRow> rows,
+        string? actor,
+        CancellationToken cancellationToken);
+
     /// <summary>The reporting tree, rooted at everyone who has no manager.</summary>
     Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken);
 

@@ -131,6 +131,19 @@ public sealed record AssignFormCommand(
 /// <summary>How many people an assignment touched, and how many already had that form.</summary>
 public sealed record AssignFormResult(int Assigned, int Unchanged, int Matched);
 
+/// <summary>One import row that was refused, or applied with a link left unset, and why.</summary>
+public sealed record ImportFailure(int Row, string Email, string Reason);
+
+/// <summary>
+/// Outcome of a user import: how many people were created, updated or already matched the sheet, and
+/// every row that was refused or only partly applied.
+/// </summary>
+public sealed record UserImportResult(
+    int Created,
+    int Updated,
+    int Unchanged,
+    IReadOnlyList<ImportFailure> Failures);
+
 /// <summary>One row of a bulk assignment sheet that could not be applied, with the reason.</summary>
 public sealed record BulkAssignFailure(int Row, string Email, string Reason);
 

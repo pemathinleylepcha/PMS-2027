@@ -198,6 +198,19 @@ export interface BulkAssignResult {
   failures: BulkAssignFailure[]
 }
 
+export interface ImportFailure {
+  row: number
+  email: string
+  reason: string
+}
+
+export interface UserImportResult {
+  created: number
+  updated: number
+  unchanged: number
+  failures: ImportFailure[]
+}
+
 export type CampaignStatus = 'Draft' | 'Scheduled' | 'Running' | 'Completed' | 'Cancelled'
 
 export type CampaignAudienceKind = 'Everyone' | 'Role' | 'Department' | 'SubtreeOf'
@@ -594,6 +607,43 @@ export const downloadAssignmentTemplate = async (): Promise<void> => {
   const link = document.createElement('a')
   link.href = url
   link.download = 'form-assignments.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+export const importUsersBulk = async (file: File): Promise<UserImportResult> => {
+  const session = readSession()
+  const form = new FormData()
+  form.append('file', file)
+
+  const response = await fetch(`${baseUrl}/api/users/import/bulk`, {
+    method: 'POST',
+    headers: session ? { Authorization: `Bearer ${session.tokens.accessToken}` } : {},
+    body: form,
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  return (await response.json()) as UserImportResult
+}
+
+export const downloadUserImportTemplate = async (): Promise<void> => {
+  const session = readSession()
+  const response = await fetch(`${baseUrl}/api/users/import/template`, {
+    headers: session ? { Authorization: `Bearer ${session.tokens.accessToken}` } : {},
+  })
+
+  if (!response.ok) {
+    throw await toApiError(response)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'user-import.csv'
   link.click()
   URL.revokeObjectURL(url)
 }

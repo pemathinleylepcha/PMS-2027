@@ -209,7 +209,7 @@ public sealed class UsersController(IUserDirectory directory, IFormService forms
 
             rows = AssignmentSheet.Parse(stream, file.FileName);
         }
-        catch (AssignmentSheetException exception)
+        catch (SheetException exception)
         {
             return Problem(
                 title: "The sheet could not be read",
@@ -240,6 +240,66 @@ public sealed class UsersController(IUserDirectory directory, IFormService forms
             result.Unchanged,
             result.Matched,
             [.. result.Failures.Select(failure => new BulkAssignFailureResponse(failure.Row, failure.Email, failure.Reason))]));
+    }
+
+    /// <summary>
+    /// Downloads the user import sheet as CSV: a header row plus one example line. The same columns are
+    /// what the import endpoint reads, so a client can fill it in and post it straight back.
+    /// </summary>
+    [HttpGet("import/template")]
+    [Authorize(Roles = PmsRoles.Administrator)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public IActionResult ImportTemplate()
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(UserImportSheet.Template());
+
+        return File(bytes, "text/csv", "user-import.csv");
+    }
+
+    /// <summary>
+    /// Creates or updates people from an import sheet. A person is matched by email, so the same sheet
+    /// can be run again without duplicating anybody; a refused row is reported and the rest still apply.
+    /// Accepts .csv and .xlsx.
+    /// </summary>
+    [HttpPost("import/bulk")]
+    [Authorize(Roles = PmsRoles.Administrator)]
+    [ProducesResponseType<UserImportResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<UserImportResponse>> ImportBulkAsync(
+        IFormFile file,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        IReadOnlyList<UserImportRow> rows;
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+
+            rows = UserImportSheet.Parse(stream, file.FileName);
+        }
+        catch (SheetException exception)
+        {
+            return Problem(
+                title: "The sheet could not be read",
+                detail: exception.Message,
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    ["code"] = "USER_IMPORT_SHEET_INVALID"
+                });
+        }
+
+        var result = await directory
+            .ImportFromSheetAsync(rows, User.Identity?.Name, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Ok(new UserImportResponse(
+            result.Created,
+            result.Updated,
+            result.Unchanged,
+            [.. result.Failures.Select(failure => new ImportFailureResponse(failure.Row, failure.Email, failure.Reason))]));
     }
 
     /// <summary>Deletes a person. Sessions already issued for them are not revoked by this call.</summary>

@@ -5,7 +5,9 @@ import {
   createUser,
   deleteUser,
   downloadAssignmentTemplate,
+  downloadUserImportTemplate,
   getUserStats,
+  importUsersBulk,
   listRoles,
   listTemplates,
   listUsers,
@@ -241,6 +243,50 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
     }
   }
 
+  const onImportUsers = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+
+    if (!file) {
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+    setMessage(null)
+
+    try {
+      const result = await importUsersBulk(file)
+      const refused =
+        result.failures.length > 0
+          ? ` ${result.failures.length} row(s) refused: ` +
+            result.failures
+              .slice(0, 3)
+              .map((item) => `row ${item.row} (${item.email}): ${item.reason}`)
+              .join('; ')
+          : ''
+
+      setMessage(
+        `Sheet imported: ${result.created} created, ${result.updated} updated, ${result.unchanged} unchanged.${refused}`,
+      )
+      users.reload()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not import the sheet.')
+    } finally {
+      event.target.value = ''
+      setBusy(false)
+    }
+  }
+
+  const onDownloadImportTemplate = async () => {
+    setError(null)
+
+    try {
+      await downloadUserImportTemplate()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not download the template.')
+    }
+  }
+
   const onDelete = async (user: DirectoryUser) => {    if (!window.confirm(`Remove ${user.fullName} from the directory?`)) {
       return
     }
@@ -453,6 +499,45 @@ export function UsersTab({ canWrite }: { canWrite: boolean }) {
             <div className="admin-form__actions">
               <button type="button" className="button button--ghost" onClick={() => void onDownloadTemplate()}>
                 Download template
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {canWrite && (
+        <section className="panel" aria-labelledby="import-users-heading">
+          <div className="panel__head">
+            <h2 id="import-users-heading">Import people</h2>
+            <span className="muted">
+              Creates or updates people by email, so the same sheet can be run again without duplicating
+              anybody. Columns: email, firstName, lastName and any of middleName, employeeNumber,
+              department, designation, phone, roles, mapperCode, assignedFormKey, appraiserEmail,
+              reviewerEmail, reportsToEmail, isActive.
+            </span>
+          </div>
+
+          <div className="admin-form">
+            <label className="field">
+              <span className="field__label">Import sheet (.csv or .xlsx)</span>
+              <input
+                type="file"
+                accept=".csv,.xlsx"
+                disabled={busy}
+                onChange={(event) => void onImportUsers(event)}
+              />
+              <span className="muted">
+                A refused row is reported with its line number and the rest still apply.
+              </span>
+            </label>
+
+            <div className="admin-form__actions">
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={() => void onDownloadImportTemplate()}
+              >
+                Download import template
               </button>
             </div>
           </div>

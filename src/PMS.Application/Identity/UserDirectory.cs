@@ -279,6 +279,241 @@ public sealed class UserDirectory(IUserStore users, IClock clock) : IUserDirecto
         return new BulkAssignResult(assigned, unchanged, matched, failures);
     }
 
+    public async Task<UserImportResult> ImportFromSheetAsync(
+        IReadOnlyList<UserImportRow> rows,
+        string? actor,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var all = (await users.ListAsync(cancellationToken).ConfigureAwait(false)).ToList();
+
+        var byEmail = all
+            .GroupBy(user => user.NormalizedEmail, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        var numbers = all
+            .Where(user => user.EmployeeNumber.Length > 0)
+            .GroupBy(user => user.EmployeeNumber, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().Id, StringComparer.OrdinalIgnoreCase);
+
+        var now = clock.UtcNow;
+        var created = 0;
+        var updated = 0;
+        var unchanged = 0;
+        var failures = new List<ImportFailure>();
+        var applied = new List<(UserImportRow Row, User User)>();
+
+        foreach (var row in rows)
+        {
+            var refusal = Refuse(row, numbers, byEmail);
+
+            if (refusal is not null)
+            {
+                failures.Add(new ImportFailure(row.Row, row.Email, refusal));
+                continue;
+            }
+
+            var normalized = Normalize(row.Email);
+            byEmail.TryGetValue(normalized, out var user);
+
+            if (user is null)
+            {
+                user = new User
+                {
+                    Email = row.Email.Trim(),
+                    NormalizedEmail = normalized,
+                    CreatedAt = now,
+                    CreatedBy = actor
+                };
+
+                Apply(user, row, now, actor);
+                user.DisplayName = Compose(row.FirstName, row.MiddleName, row.LastName);
+
+                await users.AddAsync(user, cancellationToken).ConfigureAwait(false);
+
+                all.Add(user);
+                byEmail[normalized] = user;
+                created++;
+            }
+            else
+            {
+                var before = Snapshot(user);
+
+                Apply(user, row, now, actor);
+
+                if (Snapshot(user) == before)
+                {
+                    unchanged++;
+                }
+                else
+                {
+                    user.ModifiedAt = now;
+                    user.ModifiedBy = actor;
+
+                    await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+
+                    updated++;
+                }
+            }
+
+            if (row.EmployeeNumber.Length > 0)
+            {
+                numbers[row.EmployeeNumber] = user.Id;
+            }
+
+            applied.Add((row, user));
+        }
+
+        foreach (var (row, user) in applied)
+        {
+            var errors = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+            var reportsTo = Resolve(row.ReportsToEmail, byEmail, "manager", row, failures);
+            var appraiser = Resolve(row.AppraiserEmail, byEmail, "appraiser", row, failures);
+            var reviewer = Resolve(row.ReviewerEmail, byEmail, "reviewer", row, failures);
+
+            if (reportsTo is null && appraiser is null && reviewer is null)
+            {
+                continue;
+            }
+
+            ValidateLinks(reportsTo, appraiser, reviewer, user.Id, all, errors);
+
+            if (errors.Count > 0)
+            {
+                failures.Add(new ImportFailure(
+                    row.Row,
+                    row.Email,
+                    $"Imported, but the links were left unset: {string.Join(" ", errors.Values.SelectMany(value => value))}"));
+
+                continue;
+            }
+
+            user.ReportsToUserId = reportsTo;
+            user.AppraiserUserId = appraiser;
+            user.ReviewerUserId = reviewer;
+            user.ModifiedAt = now;
+            user.ModifiedBy = actor;
+
+            await users.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new UserImportResult(created, updated, unchanged, failures);
+    }
+
+    /// <summary>
+    /// Why a row cannot be imported, or null when it can. The checks mirror the single-person create
+    /// path, so a sheet cannot store a profile the form would refuse.
+    /// </summary>
+    private static string? Refuse(
+        UserImportRow row,
+        Dictionary<string, Guid> numbers,
+        Dictionary<string, User> byEmail)
+    {
+        if (!row.Email.Contains('@', StringComparison.Ordinal))
+        {
+            return "The email address is not valid.";
+        }
+
+        if (row.FirstName.Length == 0)
+        {
+            return "A first name is required.";
+        }
+
+        if (row.LastName.Length == 0)
+        {
+            return "A last name is required.";
+        }
+
+        if (row.EmployeeNumber.Length > 40)
+        {
+            return "An employee number cannot be longer than 40 characters.";
+        }
+
+        var unknown = row.Roles.Where(role => !PmsRoles.IsKnown(role)).ToArray();
+
+        if (unknown.Length > 0)
+        {
+            return $"Unknown role(s): {string.Join(", ", unknown)}.";
+        }
+
+        if (row.EmployeeNumber.Length > 0
+            && numbers.TryGetValue(row.EmployeeNumber, out var owner)
+            && byEmail.TryGetValue(Normalize(row.Email), out var existing)
+            && existing.Id != owner)
+        {
+            return $"Employee number {row.EmployeeNumber} is already used by another person.";
+        }
+
+        if (row.EmployeeNumber.Length > 0
+            && numbers.ContainsKey(row.EmployeeNumber)
+            && !byEmail.ContainsKey(Normalize(row.Email)))
+        {
+            return $"Employee number {row.EmployeeNumber} is already used by another person.";
+        }
+
+        return null;
+    }
+
+    private static void Apply(User user, UserImportRow row, DateTimeOffset now, string? actor)
+    {
+        user.FirstName = row.FirstName;
+        user.MiddleName = row.MiddleName;
+        user.LastName = row.LastName;
+        user.DisplayName = Compose(row.FirstName, row.MiddleName, row.LastName);
+        user.EmployeeNumber = row.EmployeeNumber;
+        user.Department = row.Department;
+        user.Designation = row.Designation;
+        user.Phone = row.Phone;
+        user.MapperCode = row.MapperCode;
+        user.AssignedFormKey = row.AssignedFormKey;
+        user.IsActive = row.IsActive;
+        user.Roles = [.. row.Roles];
+        user.ModifiedAt = now;
+        user.ModifiedBy = actor;
+    }
+
+    /// <summary>The editable fields as one string, so an unchanged row is not written again.</summary>
+    private static string Snapshot(User user) =>
+        string.Join(
+            '\u001f',
+            user.FirstName,
+            user.MiddleName,
+            user.LastName,
+            user.EmployeeNumber,
+            user.Department,
+            user.Designation,
+            user.Phone,
+            user.MapperCode ?? string.Empty,
+            user.AssignedFormKey ?? string.Empty,
+            user.IsActive ? "1" : "0",
+            string.Join(';', user.Roles));
+
+    private static Guid? Resolve(
+        string? email,
+        Dictionary<string, User> byEmail,
+        string role,
+        UserImportRow row,
+        List<ImportFailure> failures)
+    {
+        if (email is null)
+        {
+            return null;
+        }
+
+        if (byEmail.TryGetValue(Normalize(email), out var user))
+        {
+            return user.Id;
+        }
+
+        failures.Add(new ImportFailure(
+            row.Row,
+            row.Email,
+            $"Imported, but the {role} email {email} is not in the directory, so that link was left unset."));
+
+        return null;
+    }
+
     public async Task<IReadOnlyList<OrgNode>> OrgTreeAsync(CancellationToken cancellationToken)
     {
         var all = await users.ListAsync(cancellationToken).ConfigureAwait(false);

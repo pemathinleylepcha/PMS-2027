@@ -97,6 +97,16 @@ public sealed record BulkAssignResponse(
     int Matched,
     IReadOnlyList<BulkAssignFailureResponse> Failures);
 
+/// <summary>One import row that was refused, or applied with a link left unset, and why.</summary>
+public sealed record ImportFailureResponse(int Row, string Email, string Reason);
+
+/// <summary>Outcome of a user import sheet, including every row that was refused.</summary>
+public sealed record UserImportResponse(
+    int Created,
+    int Updated,
+    int Unchanged,
+    IReadOnlyList<ImportFailureResponse> Failures);
+
 /// <summary>One node of the reporting tree, with the people who report to it.</summary>
 public sealed record OrgNodeResponse(
     Guid Id,
