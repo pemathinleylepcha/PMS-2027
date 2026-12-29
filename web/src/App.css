@@ -792,6 +792,83 @@ input[type='checkbox'] {
   word-break: break-word;
 }
 
+/* One card per question: number, text, marks and answer on the first row, then the comment box and
+   the attachment slot beneath it. */
+.question {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem 1.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.question:last-child {
+  border-bottom: 0;
+}
+
+.question__row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) 5rem 8rem;
+  gap: 1rem;
+  align-items: start;
+}
+
+.question__index {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.15rem;
+}
+
+.question__label {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.question__marks {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.15rem;
+}
+
+.question__answer input {
+  width: 100%;
+}
+
+.question__detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.5rem;
+  padding-left: 3.5rem;
+}
+
+.question__detail-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.question__comments textarea {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+@media (max-width: 860px) {
+  .question__row {
+    grid-template-columns: 2rem minmax(0, 1fr) 4rem;
+  }
+
+  .question__answer {
+    grid-column: 2 / -1;
+  }
+
+  .question__detail {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 0;
+  }
+}
+
 .required {
   color: var(--danger);
 }

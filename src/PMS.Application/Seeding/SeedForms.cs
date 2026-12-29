@@ -16,7 +16,7 @@ public static class SeedForms
     public sealed record MasterSection(string Id, string Title, IReadOnlyList<MasterQuestion> Questions);
 
     /// <summary>One question: a name, a label and the marks it can score.</summary>
-    public sealed record MasterQuestion(string Name, string Label, decimal MaxMarks);
+    public sealed record MasterQuestion(string Name, string Label, decimal MaxMarks, bool AttachmentRequired);
 
     /// <summary>A form derived from the master by applying a weightage to each section it keeps.</summary>
     public sealed record FormVariant(string Key, string Title, string Description, IReadOnlyDictionary<string, int> Weightages);
@@ -31,7 +31,7 @@ public static class SeedForms
         .. QuestionBank.Load().Select(section => new MasterSection(
             section.Id,
             section.Title,
-            [.. section.Questions.Select(question => new MasterQuestion(question.Name, question.Label, question.MaxMarks))]))
+            [.. section.Questions.Select(question => new MasterQuestion(question.Name, question.Label, question.MaxMarks, question.AttachmentRequired))]))
     ];
 
     /// <summary>
@@ -143,24 +143,28 @@ public static class SeedForms
                 builder.Append("\"required\":false,");
                 builder.Append(CultureInfo.InvariantCulture, $"\"maxMarks\":{question.MaxMarks}");
                 builder.Append('}');
+
+                // Each question carries its own comment box, and its own proof slot when the bank asks
+                // for an attachment, so the page can render one card per question.
+                builder.Append(',');
+                builder.Append(CultureInfo.InvariantCulture, $"{{");
+                builder.Append(CultureInfo.InvariantCulture, $"\"name\":{JsonSerializer.Serialize(question.Name + "Comments")},");
+                builder.Append("\"type\":\"textarea\",");
+                builder.Append("\"label\":\"Comments\",");
+                builder.Append("\"maxLength\":500");
+                builder.Append('}');
+
+                if (question.AttachmentRequired)
+                {
+                    builder.Append(',');
+                    builder.Append(CultureInfo.InvariantCulture, $"{{");
+                    builder.Append(CultureInfo.InvariantCulture, $"\"name\":{JsonSerializer.Serialize(question.Name + "Proof")},");
+                    builder.Append("\"type\":\"proof\",");
+                    builder.Append("\"label\":\"Attachment / Link\",");
+                    builder.Append("\"proofModes\":[\"upload\",\"link\"]");
+                    builder.Append('}');
+                }
             }
-
-            // A comment box and a proof slot after the scored questions, matching the reference layout.
-            builder.Append(',');
-            builder.Append(CultureInfo.InvariantCulture, $"{{");
-            builder.Append(CultureInfo.InvariantCulture, $"\"name\":\"{section.Id}Comments\",");
-            builder.Append("\"type\":\"textarea\",");
-            builder.Append("\"label\":\"Comments\",");
-            builder.Append("\"maxLength\":500");
-            builder.Append('}');
-
-            builder.Append(',');
-            builder.Append(CultureInfo.InvariantCulture, $"{{");
-            builder.Append(CultureInfo.InvariantCulture, $"\"name\":\"{section.Id}Proof\",");
-            builder.Append("\"type\":\"proof\",");
-            builder.Append("\"label\":\"Attachment / Link\",");
-            builder.Append("\"proofModes\":[\"upload\",\"link\"]");
-            builder.Append('}');
 
             builder.Append("]}");
         }

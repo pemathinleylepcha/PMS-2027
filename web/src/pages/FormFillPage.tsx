@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ApiError, getTemplate, submitForm, type FormSchema } from '../api/client'
-import { FieldInput } from '../components/FieldInput'
+import { ApiError, getTemplate, submitForm, type FormFieldSchema, type FormSchema } from '../api/client'
+import { QuestionCard, type QuestionGroup } from '../components/QuestionCard'
 import { useAsync } from '../hooks/useAsync'
 import { formatScore, scoreForm } from '../lib/scoring'
 import { navigate } from '../router'
@@ -113,36 +113,17 @@ export function FormFillPage({ templateId }: { templateId: string }) {
             </span>
           </div>
 
-          <table className="questions">
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">Question</th>
-                <th scope="col">Marks</th>
-                <th scope="col">Answer</th>
-              </tr>
-            </thead>
-            <tbody>
-              {section.fields.map((field, fieldIndex) => (
-                <tr key={field.name}>
-                  <td className="questions__index">{fieldIndex + 1}</td>
-                  <th scope="row" className="questions__label">
-                    {field.label}
-                    {field.required && <span className="required" aria-hidden="true"> *</span>}
-                  </th>
-                  <td className="questions__marks">{field.maxMarks ?? '—'}</td>
-                  <td>
-                    <FieldInput
-                      field={field}
-                      value={answers[field.name]}
-                      error={errors[field.name]}
-                      onChange={(value) => setAnswer(field.name, value)}
-                    />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="questions">
+            {groupQuestions(section.fields).map((group) => (
+              <QuestionCard
+                key={group.key}
+                group={group}
+                answers={answers}
+                errors={errors}
+                onChange={setAnswer}
+              />
+            ))}
+          </div>
         </section>
       ))}
 
@@ -172,6 +153,61 @@ export function FormFillPage({ templateId }: { templateId: string }) {
       </footer>
     </form>
   )
+}
+
+/**
+ * Groups a section's fields into one entry per question. The seed emits `<name>Comments` and
+ * `<name>Proof` beside `<name>`, so a companion attaches to the question it names and anything else
+ * starts a new card.
+ */
+function groupQuestions(fields: FormFieldSchema[]): QuestionGroup[] {
+  const groups: QuestionGroup[] = []
+  const byName = new Map<string, QuestionGroup>()
+
+  for (const field of fields) {
+    const companion = companionOf(field.name, byName)
+
+    if (companion) {
+      if (companion.kind === 'comments') {
+        companion.group.comments = field
+      } else {
+        companion.group.proof = field
+      }
+
+      continue
+    }
+
+    const group: QuestionGroup = { key: field.name, index: groups.length + 1, question: field }
+
+    groups.push(group)
+    byName.set(field.name, group)
+  }
+
+  return groups
+}
+
+function companionOf(
+  name: string,
+  byName: Map<string, QuestionGroup>,
+): { group: QuestionGroup; kind: 'comments' | 'proof' } | null {
+  const suffixes = [
+    { suffix: 'Comments', kind: 'comments' },
+    { suffix: 'Proof', kind: 'proof' },
+  ] as const
+
+  for (const { suffix, kind } of suffixes) {
+    if (!name.endsWith(suffix)) {
+      continue
+    }
+
+    const group = byName.get(name.slice(0, -suffix.length))
+
+    if (group) {
+      return { group, kind }
+    }
+  }
+
+  return null
 }
 
 function buildPayload(schema: FormSchema, answers: Record<string, unknown>): Record<string, unknown> {
